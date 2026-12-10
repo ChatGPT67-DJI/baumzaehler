@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baumzähler für Drohnenvideos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{
+  --bg:#e8ede6; --panel:#f6f8f4; --ink:#1b2a22; --muted:#5b6b62; --line:#c9d3c8;
+  --canopy:#2c7a4b; --canopy-d:#1f5a37; --warn:#c0562b; --pin:#0f6a8a;
+  --head:"Bahnschrift","Segoe UI",system-ui,sans-serif; --body:"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141c17; --panel:#1c2620; --ink:#e4ece6; --muted:#97a89d; --line:#2f3d34; --canopy:#4fb27a; --canopy-d:#3b9463; --warn:#e07a4d; --pin:#59b8d6; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+header{padding:18px 24px 6px}
+h1{font-family:var(--head);font-weight:600;font-size:26px;margin:0;letter-spacing:.2px}
+header p{margin:2px 0 0;color:var(--muted)}
+main{display:grid;grid-template-columns:300px minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:14px 24px 28px;align-items:start}
+@media (max-width:1150px){ main{grid-template-columns:300px minmax(0,1fr)} #mapbox{grid-column:1/-1} }
+@media (max-width:760px){ main{grid-template-columns:1fr;padding:12px} }
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card h2{font-family:var(--head);font-size:16px;font-weight:600;margin:0 0 10px}
+.count{font-family:var(--head);font-size:68px;font-weight:600;line-height:1;color:var(--canopy)}
+.count small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:4px}
+label{display:block;margin:10px 0 3px;font-size:13px;color:var(--muted)}
+label b{color:var(--ink);font-weight:600}
+input[type=file],input[type=text],select,input[type=number]{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit}
+input[type=range]{width:100%;accent-color:var(--canopy)}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--canopy-d);background:var(--canopy);color:#fff;padding:8px 12px;font-weight:600}
+button.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row button{flex:1 1 auto}
+#stage{position:relative;background:#000;border-radius:6px;overflow:hidden;min-height:180px}
+#stage video{display:block;width:100%;height:auto}
+#ov{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--canopy)}
+#status{margin-top:8px;color:var(--muted);font-size:13px;min-height:20px}
+#map{height:520px;border-radius:6px;border:1px solid var(--line)}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:12px;font-size:13px}
+.stats span{color:var(--muted)}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Baumzähler für Drohnenvideos</h1>
+  <p>Video und GPS-Datei laden, Bäume zählen lassen, Ergebnis auf der Karte prüfen und exportieren.</p>
+</header>
+
+<main>
+  <section class="card" id="controls">
+    <div class="count"><span id="n">0</span><small>Bäume gezählt</small></div>
+
+    <label for="fv"><b>1. Video</b> (.mp4 oder .mov, Kamera senkrecht nach unten)</label>
+    <input type="file" id="fv" accept="video/*,.mov,.mp4">
+    <label for="fs"><b>2. GPS-Datei</b> (.srt, gleicher Name wie das Video)</label>
+    <input type="file" id="fs" accept=".srt,text/plain">
+
+    <label for="mode"><b>3. Erkennung</b></label>
+    <select id="mode">
+      <option value="color">Farbfilter (läuft offline im Browser)</option>
+      <option value="server">KI-Server mit DeepForest</option>
+    </select>
+    <div id="serverbox" hidden>
+      <label for="url">Adresse des KI-Servers</label>
+      <input type="text" id="url" value="http://localhost:8000">
+      <label for="score">Mindest-Sicherheit: <b id="scoreV">0.30</b></label>
+      <input type="range" id="score" min="0.05" max="0.9" step="0.05" value="0.3">
+    </div>
+    <div id="colorbox">
+      <label for="thr">Grünanteil: <b id="thrV">0.06</b></label>
+      <input type="range" id="thr" min="0.01" max="0.25" step="0.005" value="0.06">
+      <label for="bmax">Maximale Helligkeit: <b id="bmaxV">255</b></label>
+      <input type="range" id="bmax" min="40" max="255" step="1" value="255">
+      <label for="amin">Kleinste Baumkrone (Pixel): <b id="aminV">60</b></label>
+      <input type="range" id="amin" min="10" max="600" step="5" value="60">
+    </div>
+
+    <details>
+      <summary>Zählung und Karte feinjustieren</summary>
+      <label for="step">Zeitschritt: <b id="stepV">0.20 s</b></label>
+      <input type="range" id="step" min="0.05" max="1.5" step="0.05" value="0.2">
+      <label for="dist">Suchradius beim Verfolgen: <b id="distV">40 px</b></label>
+      <input type="range" id="dist" min="8" max="120" step="1" value="40">
+      <label for="hits">Bild-Treffer, bis ein Baum zählt: <b id="hitsV">3</b></label>
+      <input type="range" id="hits" min="1" max="8" step="1" value="3">
+      <label for="fov">Kamera-Blickfeld, horizontal: <b id="fovV">74°</b></label>
+      <input type="range" id="fov" min="50" max="100" step="1" value="74">
+      <label for="rot">Kamera-Drehung zur Flugrichtung: <b id="rotV">0°</b></label>
+      <input type="range" id="rot" min="-180" max="180" step="5" value="0">
+    </details>
+
+    <div class="row">
+      <button id="go" disabled>Zählung starten</button>
+      <button id="reset" class="sec" disabled>Zurücksetzen</button>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div id="status">Lade ein Video, um zu beginnen.</div>
+
+    <div class="stats">
+      <span>Videozeit</span><b id="tt">0:00</b>
+      <span>Erkannt im Bild</span><b id="live">0</b>
+      <span>Ausgeschlossen</span><b id="exc">0</b>
+    </div>
+
+    <div class="row">
+      <button id="expCsv" class="sec" disabled>CSV</button>
+      <button id="expJson" class="sec" disabled>GeoJSON</button>
+      <button id="expKml" class="sec" disabled>KML</button>
+    </div>
+  </section>
+
+  <section class="card" id="videobox">
+    <h2>Videoanalyse</h2>
+    <div id="stage">
+      <video id="v" muted playsinline controls></video>
+      <canvas id="ov"></canvas>
+    </div>
+    <p class="hint">Grüne Kästen sind gezählte Bäume, orange noch unsichere. Ein Klick auf einen Kasten schließt den Baum aus (rot), ein zweiter Klick nimmt ihn wieder auf.</p>
+  </section>
+
+  <section class="card" id="mapbox">
+    <h2>Karte</h2>
+    <div id="map"></div>
+    <p class="hint" id="maphint">Ohne GPS-Datei gibt es keine Karte. Die Baumpositionen werden aus Drohnenposition, Flughöhe und Blickfeld berechnet und sind deshalb Näherungswerte.</p>
+  </section>
+</main>
+
+<canvas id="work" hidden></canvas>
+<canvas id="srv" hidden></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const video=$('v'), ov=$('ov'), work=$('work'), srv=$('srv');
+const S = { srt:[], tracks:[], count:0, gx:0, gy:0, nextId:1, running:false, t:0, w:320, h:180, bearing:0, markers:new Map(), lastMap:0 };
+
+/* ---------- Eingaben ---------- */
+const sliders = {thr:v=>(+v).toFixed(3).replace(/0$/,''), bmax:v=>v, amin:v=>v, step:v=>(+v).toFixed(2)+' s', dist:v=>v+' px', hits:v=>v, fov:v=>v+'°', rot:v=>v+'°', score:v=>(+v).toFixed(2)};
+Object.keys(sliders).forEach(k=>{ const el=$(k), out=$(k+'V'); const f=()=>{ out.textContent=sliders[k](el.value); }; el.addEventListener('input',f); f(); });
+$('mode').addEventListener('change',()=>{ const s=$('mode').value==='server'; $('serverbox').hidden=!s; $('colorbox').hidden=s; });
+
+/* ---------- Karte ---------- */
+const map = L.map('map').setView([51.16,10.45],6);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'});
+sat.addTo(map);
+L.control.layers({'Satellit':sat,'Straßenkarte':osm}).addTo(map);
+let trackLine=null;
+
+/* ---------- SRT lesen ---------- */
+function parseSrt(txt){
+  const out=[];
+  txt.split(/\r?\n\r?\n/).forEach(b=>{
+    const tm=b.match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->/);
+    const la=b.match(/latitude\s*:\s*(-?[\d.]+)/i), lo=b.match(/longitude\s*:\s*(-?[\d.]+)/i), al=b.match(/rel_alt\s*:\s*(-?[\d.]+)/i);
+    if(!tm||!la||!lo) return;
+    const t=(+tm[1])*3600+(+tm[2])*60+(+tm[3])+(+tm[4])/1000;
+    out.push({t, lat:+la[1], lon:+lo[1], alt: al?+al[1]:30});
+  });
+  return out.filter(p=>p.lat||p.lon).sort((a,b)=>a.t-b.t);
+}
+function posAt(t){
+  const a=S.srt; if(!a.length) return null;
+  let lo=0, hi=a.length-1;
+  while(lo<hi){ const m=(lo+hi)>>1; if(a[m].t<t) lo=m+1; else hi=m; }
+  if(lo>0 && Math.abs(a[lo-1].t-t)<Math.abs(a[lo].t-t)) lo--;
+  return a[lo];
+}
+function bearingAt(t){
+  const p1=posAt(t-1), p2=posAt(t+1); if(!p1||!p2) return S.bearing;
+  const dN=(p2.lat-p1.lat)*111320, dE=(p2.lon-p1.lon)*111320*Math.cos(p1.lat*Math.PI/180);
+  if(Math.hypot(dN,dE)<0.7) return S.bearing;
+  S.bearing=Math.atan2(dE,dN); return S.bearing;
+}
+function treeGeo(t,cx,cy){
+  const p=posAt(t); if(!p) return null;
+  const b=bearingAt(t)+(+$('rot').value)*Math.PI/180;
+  const gw=2*Math.max(p.alt,1)*Math.tan((+$('fov').value)*Math.PI/360), gh=gw*S.h/S.w;
+  const fwd=-(cy/S.h-0.5)*gh, right=(cx/S.w-0.5)*gw;
+  const east=fwd*Math.sin(b)+right*Math.cos(b), north=fwd*Math.cos(b)-right*Math.sin(b);
+  return {lat:p.lat+north/111320, lon:p.lon+east/(111320*Math.cos(p.lat*Math.PI/180))};
+}
+
+/* ---------- Erkennung: Farbfilter ---------- */
+function detectColor(){
+  const w=S.w,h=S.h, ctx=work.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(video,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data, thr=+$('thr').value, bmax=+$('bmax').value, amin=+$('amin').value;
+  const mask=new Uint8Array(w*h);
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    const r=d[i],g=d[i+1],b=d[i+2], s=r+g+b+1;
+    mask[p]=((2*g-r-b)/s>thr && s/3<=bmax)?1:0;
+  }
+  const seen=new Uint8Array(w*h), st=new Int32Array(w*h), out=[], maxA=w*h*0.25;
+  for(let s0=0;s0<w*h;s0++){
+    if(!mask[s0]||seen[s0]) continue;
+    let sp=0; st[sp++]=s0; seen[s0]=1;
+    let x1=w,y1=h,x2=0,y2=0,a=0;
+    while(sp){
+      const p=st[--sp], x=p%w, y=(p/w)|0; a++;
+      if(x<x1)x1=x; if(x>x2)x2=x; if(y<y1)y1=y; if(y>y2)y2=y;
+      if(x>0&&mask[p-1]&&!seen[p-1]){seen[p-1]=1;st[sp++]=p-1}
+      if(x<w-1&&mask[p+1]&&!seen[p+1]){seen[p+1]=1;st[sp++]=p+1}
+      if(y>0&&mask[p-w]&&!seen[p-w]){seen[p-w]=1;st[sp++]=p-w}
+      if(y<h-1&&mask[p+w]&&!seen[p+w]){seen[p+w]=1;st[sp++]=p+w}
+    }
+    const bw=x2-x1+1, bh=y2-y1+1;
+    if(a>=amin && a<=maxA && bw/bh<3 && bh/bw<3) out.push([x1,y1,x2+1,y2+1]);
+  }
+  return out;
+}
+
+/* ---------- Erkennung: KI-Server ---------- */
+async function detectServer(){
+  const sw=Math.min(960,video.videoWidth), sh=Math.round(sw*video.videoHeight/video.videoWidth);
+  srv.width=sw; srv.height=sh; srv.getContext('2d').drawImage(video,0,0,sw,sh);
+  const blob=await new Promise(r=>srv.toBlob(r,'image/jpeg',0.85));
+  const fd=new FormData(); fd.append('file',blob,'frame.jpg');
+  const base=$('url').value.replace(/\/+$/,'');
+  const res=await fetch(base+'/detect?score='+$('score').value,{method:'POST',body:fd});
+  if(!res.ok) throw new Error('Server antwortet mit '+res.status);
+  const j=await res.json(), k=S.w/j.width;
+  return j.boxes.map(b=>[b[0]*k,b[1]*k,b[2]*k,b[3]*k]);
+}
+
+/* ---------- Verfolgen und Zählen ---------- */
+function touchesEdge(b){ const m=3; return b[0]<m||b[1]<m||b[2]>S.w-m||b[3]>S.h-m; }
+function track(dets,t){
+  const alive=S.tracks.filter(k=>k.alive), maxD=+$('dist').value, minHits=+$('hits').value;
+  const pairs=[];
+  alive.forEach((k,i)=>dets.forEach((b,j)=>{
+    const cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
+    const d=Math.hypot(cx-(k.cx+S.gx), cy-(k.cy+S.gy));
+    if(d<maxD) pairs.push([d,i,j]);
+  }));
+  pairs.sort((a,b)=>a[0]-b[0]);
+  const usedT=new Set(), usedD=new Set(), disp=[];
+  pairs.forEach(([d,i,j])=>{
+    if(usedT.has(i)||usedD.has(j)) return;
+    usedT.add(i); usedD.add(j);
+    const k=alive[i], b=dets[j], cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
+    disp.push([cx-k.cx, cy-k.cy]);
+    k.cx=cx; k.cy=cy; k.box=b; k.hits++; k.missed=0; k.seenNow=true;
+  });
+  alive.forEach((k,i)=>{ if(usedT.has(i)) return; k.cx+=S.gx; k.cy+=S.gy; k.missed++; k.seenNow=false; if(k.missed>4) k.alive=false; });
+  dets.forEach((b,j)=>{
+    if(usedD.has(j)||touchesEdge(b)) return;
+    S.tracks.push({id:S.nextId++,box:b,cx:(b[0]+b[2])/2,cy:(b[1]+b[3])/2,hits:1,missed:0,alive:true,confirmed:false,excluded:false,seenNow:true,num:0,lat:null,lon:null,t:t});
+  });
+  if(disp.length>=2){
+    const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
+    S.gx=0.6*S.gx+0.4*med(disp.map(x=>x[0])); S.gy=0.6*S.gy+0.4*med(disp.map(x=>x[1]));
+  }
+  S.tracks.forEach(k=>{
+    if(!k.confirmed && k.hits>=minHits){
+      k.confirmed=true; k.num=++S.count; k.t=t;
+      const g=treeGeo(t,k.cx,k.cy); if(g){k.lat=g.lat;k.lon=g.lon;}
+    }
+  });
+}
+const counted=()=>S.tracks.filter(k=>k.confirmed&&!k.excluded);
+
+/* ---------- Zeichnen ---------- */
+function draw(){
+  const r=video.getBoundingClientRect(); ov.width=r.width; ov.height=r.height;
+  const c=ov.getContext('2d'), sx=ov.width/S.w, sy=ov.height/S.h;
+  c.clearRect(0,0,ov.width,ov.height); c.font='12px Segoe UI, sans-serif'; c.textBaseline='top';
+  S.tracks.forEach(k=>{
+    if(!k.alive||!k.seenNow) return;
+    const [x1,y1,x2,y2]=k.box, X=x1*sx, Y=y1*sy, W=(x2-x1)*sx, H=(y2-y1)*sy;
+    const col = k.excluded ? '#d64545' : k.confirmed ? '#38d27a' : '#ffa24a';
+    c.lineWidth = k.confirmed ? 2 : 1; c.strokeStyle=col; c.strokeRect(X,Y,W,H);
+    if(k.confirmed){ c.fillStyle=col; c.fillText(k.excluded?'×':String(k.num),X+2,Y+2); }
+  });
+}
+ov.addEventListener('click',e=>{
+  const r=ov.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h;
+  const hit=S.tracks.filter(k=>k.alive&&k.seenNow&&x>=k.box[0]&&x<=k.box[2]&&y>=k.box[1]&&y<=k.box[3]).pop();
+  if(hit){ hit.excluded=!hit.excluded; draw(); updateUI(true); }
+});
+window.addEventListener('resize',draw);
+
+function fmt(t){ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+String(s).padStart(2,'0'); }
+function updateUI(force){
+  $('n').textContent=counted().length;
+  $('exc').textContent=S.tracks.filter(k=>k.confirmed&&k.excluded).length;
+  $('live').textContent=S.tracks.filter(k=>k.alive&&k.seenNow).length;
+  $('tt').textContent=fmt(S.t);
+  const hasData=counted().length>0;
+  ['expCsv','expJson','expKml'].forEach(id=>$(id).disabled=!hasData);
+  const now=performance.now();
+  if(force||now-S.lastMap>800){ S.lastMap=now; updateMap(); }
+}
+function updateMap(){
+  S.tracks.forEach(k=>{
+    if(!k.confirmed||k.lat==null) return;
+    let m=S.markers.get(k.id);
+    if(!m){ m=L.circleMarker([k.lat,k.lon],{radius:4,weight:1,color:'#fff',fillColor:'#0f6a8a',fillOpacity:.95}).addTo(map); S.markers.set(k.id,m); }
+    m.setStyle({fillColor:k.excluded?'#d64545':'#2fd17a',fillOpacity:k.excluded?.4:.95});
+  });
+}
+
+/* ---------- Ablauf ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function seek(t){
+  return new Promise(res=>{
+    if(Math.abs(video.currentTime-t)<0.001) return res();
+    const done=()=>{video.removeEventListener('seeked',done);res()};
+    video.addEventListener('seeked',done); video.currentTime=t;
+    setTimeout(done,2500);
+  });
+}
+async function run(){
+  if(S.running){ S.running=false; return; }
+  S.running=true; $('go').textContent='Pausieren'; $('status').textContent='Analyse läuft …';
+  const mode=$('mode').value;
+  try{
+    while(S.running && S.t<video.duration){
+      await seek(S.t);
+      S.w=320; S.h=Math.round(320*video.videoHeight/video.videoWidth); work.width=S.w; work.height=S.h;
+      const dets = mode==='server' ? await detectServer() : detectColor();
+      track(dets,S.t); draw(); updateUI();
+      $('bar').style.width=(100*S.t/video.duration)+'%';
+      S.t+=+$('step').value;
+      if(mode==='color') await sleep(0);
+    }
+    if(S.t>=video.duration){ $('status').textContent='Fertig. '+counted().length+' Bäume gezählt. Prüfe die Kästen und exportiere das Ergebnis.'; $('bar').style.width='100%'; }
+    else $('status').textContent='Pausiert bei '+fmt(S.t)+'.';
+  }catch(err){
+    $('status').textContent='Fehler: '+err.message+(mode==='server'?' (Läuft der KI-Server und stimmt die Adresse?)':'');
+  }
+  S.running=false; $('go').textContent=S.t>=video.duration?'Neu starten':'Zählung fortsetzen'; updateUI(true);
+}
+function resetAll(){
+  S.running=false; S.tracks=[]; S.count=0; S.gx=0; S.gy=0; S.nextId=1; S.t=0; S.bearing=0;
+  S.markers.forEach(m=>map.removeLayer(m)); S.markers.clear();
+  $('bar').style.width='0'; $('go').textContent='Zählung starten';
+  ov.getContext('2d').clearRect(0,0,ov.width,ov.height); updateUI(true);
+  $('status').textContent=video.src?'Zurückgesetzt. Bereit.':'Lade ein Video, um zu beginnen.';
+}
+$('go').addEventListener('click',()=>{ if(S.t>=video.duration) resetAll(); run(); });
+$('reset').addEventListener('click',resetAll);
+
+$('fv').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  resetAll(); video.src=URL.createObjectURL(f);
+  video.addEventListener('loadedmetadata',()=>{ $('go').disabled=false; $('reset').disabled=false; $('status').textContent='Video geladen ('+fmt(video.duration)+'). Weiter mit der GPS-Datei oder direkt starten.'; },{once:true});
+  video.addEventListener('error',()=>{ $('status').textContent='Dieses Videoformat kann der Browser nicht abspielen. Nutze Chrome oder Edge oder wandle das Video in H.264 (.mp4) um.'; },{once:true});
+});
+$('fs').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  S.srt=parseSrt(await f.text());
+  if(trackLine){ map.removeLayer(trackLine); trackLine=null; }
+  if(!S.srt.length){ $('status').textContent='In der .srt wurden keine GPS-Daten gefunden.'; return; }
+  trackLine=L.polyline(S.srt.map(p=>[p.lat,p.lon]),{color:'#ffd23f',weight:3}).addTo(map);
+  map.fitBounds(trackLine.getBounds(),{padding:[30,30]});
+  $('status').textContent='GPS-Daten geladen: '+S.srt.length+' Punkte.';
+});
+
+/* ---------- Export ---------- */
+function save(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+const geoTrees=()=>counted().filter(k=>k.lat!=null);
+$('expCsv').addEventListener('click',()=>{
+  const rows=['nr;sekunde;breitengrad;laengengrad'].concat(counted().map((k,i)=>[i+1,k.t.toFixed(2),k.lat==null?'':k.lat.toFixed(7),k.lon==null?'':k.lon.toFixed(7)].join(';')));
+  save('baeume.csv','\ufeff'+rows.join('\n'),'text/csv');
+});
+$('expJson').addEventListener('click',()=>{
+  const fc={type:'FeatureCollection',features:geoTrees().map((k,i)=>({type:'Feature',properties:{nr:i+1,sekunde:+k.t.toFixed(2)},geometry:{type:'Point',coordinates:[k.lon,k.lat]}}))};
+  save('baeume.geojson',JSON.stringify(fc,null,1),'application/geo+json');
+});
+$('expKml').addEventListener('click',()=>{
+  const pm=geoTrees().map((k,i)=>`<Placemark><name>Baum ${i+1}</name><Point><coordinates>${k.lon},${k.lat},0</coordinates></Point></Placemark>`).join('');
+  save('baeume.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Gezählte Bäume</name>${pm}</Document></kml>`,'application/vnd.google-earth.kml+xml');
+});
+})();
+</script>
+</body>
+</html>
