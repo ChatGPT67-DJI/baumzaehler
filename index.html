@@ -3,385 +3,455 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Baumzähler für Drohnenvideos</title>
+<title>Baumzähler</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
 :root{
   --bg:#e8ede6; --panel:#f6f8f4; --ink:#1b2a22; --muted:#5b6b62; --line:#c9d3c8;
-  --canopy:#2c7a4b; --canopy-d:#1f5a37; --warn:#c0562b; --pin:#0f6a8a;
+  --canopy:#2c7a4b; --canopy-d:#1f5a37; --pin:#0f6a8a;
   --head:"Bahnschrift","Segoe UI",system-ui,sans-serif; --body:"Segoe UI",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#141c17; --panel:#1c2620; --ink:#e4ece6; --muted:#97a89d; --line:#2f3d34; --canopy:#4fb27a; --canopy-d:#3b9463; --warn:#e07a4d; --pin:#59b8d6; }
+  :root{ --bg:#141c17; --panel:#1c2620; --ink:#e4ece6; --muted:#97a89d; --line:#2f3d34; --canopy:#4fb27a; --canopy-d:#3b9463; --pin:#59b8d6; }
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
-header{padding:18px 24px 6px}
-h1{font-family:var(--head);font-weight:600;font-size:26px;margin:0;letter-spacing:.2px}
-header p{margin:2px 0 0;color:var(--muted)}
-main{display:grid;grid-template-columns:300px minmax(0,1.3fr) minmax(0,1fr);gap:14px;padding:14px 24px 28px;align-items:start}
-@media (max-width:1150px){ main{grid-template-columns:300px minmax(0,1fr)} #mapbox{grid-column:1/-1} }
-@media (max-width:760px){ main{grid-template-columns:1fr;padding:12px} }
-.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
-.card h2{font-family:var(--head);font-size:16px;font-weight:600;margin:0 0 10px}
-.count{font-family:var(--head);font-size:68px;font-weight:600;line-height:1;color:var(--canopy)}
-.count small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:4px}
-label{display:block;margin:10px 0 3px;font-size:13px;color:var(--muted)}
-label b{color:var(--ink);font-weight:600}
-input[type=file],input[type=text],select,input[type=number]{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit}
-input[type=range]{width:100%;accent-color:var(--canopy)}
-button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--canopy-d);background:var(--canopy);color:#fff;padding:8px 12px;font-weight:600}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 48px}
+h1{font-family:var(--head);font-weight:600;font-size:30px;margin:0 0 4px}
+.lead{margin:0 0 18px;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+#drop{display:block;border:2px dashed var(--canopy);border-radius:8px;padding:38px 16px;text-align:center;cursor:pointer;background:var(--panel)}
+#drop.over{background:var(--bg);border-style:solid}
+#drop b{display:block;font-family:var(--head);font-size:21px;font-weight:600;margin-bottom:4px}
+#drop span{color:var(--muted);font-size:14px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible + #drop{outline:3px solid var(--pin);outline-offset:3px}
+#work{display:none}
+.top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.count{font-family:var(--head);font-size:76px;font-weight:600;line-height:1;color:var(--canopy)}
+.count small{display:block;font-size:15px;font-weight:400;color:var(--muted);margin-top:2px}
+.prog{flex:1 1 260px}
+.bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--canopy);transition:width .2s}
+#eta{margin-top:6px;font-size:15px}
+#status{margin-top:4px;color:var(--muted);font-size:14px;min-height:20px}
+#status.err{color:#c0392b;font-weight:600}
+canvas#view{display:block;width:100%;height:auto;border-radius:6px;background:#000;margin-top:14px;cursor:pointer}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--canopy-d);background:var(--canopy);color:#fff;padding:9px 14px;font-weight:600}
 button.sec{background:transparent;color:var(--ink);border-color:var(--line)}
-button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.row button{flex:1 1 auto}
-#stage{position:relative;background:#000;border-radius:6px;overflow:hidden;min-height:180px}
-#stage video{display:block;width:100%;height:auto}
-#ov{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.bar{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--canopy)}
-#status{margin-top:8px;color:var(--muted);font-size:13px;min-height:20px}
-#map{height:520px;border-radius:6px;border:1px solid var(--line)}
-.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:12px;font-size:13px}
-.stats span{color:var(--muted)}
-details{margin-top:12px}
-summary{cursor:pointer;font-weight:600}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
+#mapcard{display:none}
+#map{height:420px;border-radius:6px;border:1px solid var(--line)}
+h2{font-family:var(--head);font-size:18px;font-weight:600;margin:0 0 10px}
 </style>
 </head>
 <body>
-<header>
-  <h1>Baumzähler für Drohnenvideos</h1>
-  <p>Video und GPS-Datei laden, Bäume zählen lassen, Ergebnis auf der Karte prüfen und exportieren.</p>
-</header>
+<div class="wrap">
+  <h1>Baumzähler</h1>
+  <p class="lead">Video oder Foto von oben hochladen. Die Seite zählt die Bäume selbst.</p>
 
-<main>
-  <section class="card" id="controls">
-    <div class="count"><span id="n">0</span><small>Bäume gezählt</small></div>
+  <input type="file" id="file" multiple accept="video/*,image/*,.srt,.mov,.mp4">
+  <label id="drop" for="file">
+    <b>Video oder Foto hier ablegen oder anklicken</b>
+    <span>Für eine Karte zusätzlich die .srt-Datei zum Video auswählen (beide Dateien zusammen markieren).</span>
+  </label>
 
-    <label for="fv"><b>1. Video</b> (.mp4 oder .mov, Kamera senkrecht nach unten)</label>
-    <input type="file" id="fv" accept="video/*,.mov,.mp4">
-    <label for="fs"><b>2. GPS-Datei</b> (.srt, gleicher Name wie das Video)</label>
-    <input type="file" id="fs" accept=".srt,text/plain">
-
-    <label for="mode"><b>3. Erkennung</b></label>
-    <select id="mode">
-      <option value="color">Farbfilter (läuft offline im Browser)</option>
-      <option value="server">KI-Server mit DeepForest</option>
-    </select>
-    <div id="serverbox" hidden>
-      <label for="url">Adresse des KI-Servers</label>
-      <input type="text" id="url" value="http://localhost:8000">
-      <label for="score">Mindest-Sicherheit: <b id="scoreV">0.30</b></label>
-      <input type="range" id="score" min="0.05" max="0.9" step="0.05" value="0.3">
+  <div id="work">
+    <div class="card">
+      <div class="top">
+        <div class="count"><span id="n">0</span><small>Bäume gezählt</small></div>
+        <div class="prog">
+          <div class="bar"><i id="bar"></i></div>
+          <div id="eta">Wird vorbereitet …</div>
+          <div id="status"></div>
+        </div>
+      </div>
+      <canvas id="view" width="800" height="450"></canvas>
+      <p class="hint">Falsch erkannt? Klicke im Bild auf den Kreis, dann wird er nicht mitgezählt.</p>
+      <div class="row">
+        <button id="cancel" class="sec">Abbrechen</button>
+        <button id="expCsv" class="sec" disabled>Liste speichern (CSV)</button>
+        <button id="expKml" class="sec" disabled>Für Google Earth (KML)</button>
+        <button id="again" class="sec">Neue Datei</button>
+      </div>
     </div>
-    <div id="colorbox">
-      <label for="thr">Grünanteil: <b id="thrV">0.06</b></label>
-      <input type="range" id="thr" min="0.01" max="0.25" step="0.005" value="0.06">
-      <label for="bmax">Maximale Helligkeit: <b id="bmaxV">255</b></label>
-      <input type="range" id="bmax" min="40" max="255" step="1" value="255">
-      <label for="amin">Kleinste Baumkrone (Pixel): <b id="aminV">60</b></label>
-      <input type="range" id="amin" min="10" max="600" step="5" value="60">
+    <div class="card" id="mapcard">
+      <h2>Karte</h2>
+      <div id="map"></div>
+      <p class="hint">Die Positionen werden aus GPS, Flughöhe und Kamerablick berechnet und sind Näherungswerte.</p>
     </div>
+  </div>
+</div>
 
-    <details>
-      <summary>Zählung und Karte feinjustieren</summary>
-      <label for="step">Zeitschritt: <b id="stepV">0.20 s</b></label>
-      <input type="range" id="step" min="0.05" max="1.5" step="0.05" value="0.2">
-      <label for="dist">Suchradius beim Verfolgen: <b id="distV">40 px</b></label>
-      <input type="range" id="dist" min="8" max="120" step="1" value="40">
-      <label for="hits">Bild-Treffer, bis ein Baum zählt: <b id="hitsV">3</b></label>
-      <input type="range" id="hits" min="1" max="8" step="1" value="3">
-      <label for="fov">Kamera-Blickfeld, horizontal: <b id="fovV">74°</b></label>
-      <input type="range" id="fov" min="50" max="100" step="1" value="74">
-      <label for="rot">Kamera-Drehung zur Flugrichtung: <b id="rotV">0°</b></label>
-      <input type="range" id="rot" min="-180" max="180" step="5" value="0">
-    </details>
-
-    <div class="row">
-      <button id="go" disabled>Zählung starten</button>
-      <button id="reset" class="sec" disabled>Zurücksetzen</button>
-    </div>
-    <div class="bar"><i id="bar"></i></div>
-    <div id="status">Lade ein Video, um zu beginnen.</div>
-
-    <div class="stats">
-      <span>Videozeit</span><b id="tt">0:00</b>
-      <span>Erkannt im Bild</span><b id="live">0</b>
-      <span>Ausgeschlossen</span><b id="exc">0</b>
-    </div>
-
-    <div class="row">
-      <button id="expCsv" class="sec" disabled>CSV</button>
-      <button id="expJson" class="sec" disabled>GeoJSON</button>
-      <button id="expKml" class="sec" disabled>KML</button>
-    </div>
-  </section>
-
-  <section class="card" id="videobox">
-    <h2>Videoanalyse</h2>
-    <div id="stage">
-      <video id="v" muted playsinline controls></video>
-      <canvas id="ov"></canvas>
-    </div>
-    <p class="hint">Grüne Kästen sind gezählte Bäume, orange noch unsichere. Ein Klick auf einen Kasten schließt den Baum aus (rot), ein zweiter Klick nimmt ihn wieder auf.</p>
-  </section>
-
-  <section class="card" id="mapbox">
-    <h2>Karte</h2>
-    <div id="map"></div>
-    <p class="hint" id="maphint">Ohne GPS-Datei gibt es keine Karte. Die Baumpositionen werden aus Drohnenposition, Flughöhe und Blickfeld berechnet und sind deshalb Näherungswerte.</p>
-  </section>
-</main>
-
-<canvas id="work" hidden></canvas>
-<canvas id="srv" hidden></canvas>
+<video id="v" muted playsinline preload="auto" style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+<canvas id="small" style="display:none"></canvas>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
+/* CORE-START */
+function otsu(hist, total){
+  let sum=0; for(let i=0;i<hist.length;i++) sum+=i*hist[i];
+  let wB=0,sumB=0,best=-1,thr=0;
+  for(let i=0;i<hist.length;i++){
+    wB+=hist[i]; if(!wB) continue;
+    const wF=total-wB; if(!wF) break;
+    sumB+=i*hist[i];
+    const mB=sumB/wB, mF=(sum-sumB)/wF, v=wB*wF*(mB-mF)*(mB-mF);
+    if(v>best){best=v;thr=i;}
+  }
+  return thr;
+}
+
+/* Findet Baumkronen in einem RGBA-Bild (data, w, h). Gibt [{cx,cy,r}] zurück. */
+function findTrees(data,w,h){
+  const n=w*h, ex=new Float32Array(n), br=new Float32Array(n);
+  const hist=new Uint32Array(256);
+  for(let i=0,p=0;p<n;i+=4,p++){
+    const r=data[i],g=data[i+1],b=data[i+2], s=r+g+b+1;
+    const e=(2*g-r-b)/s;
+    ex[p]=e; br[p]=s/3;
+    const q=Math.max(0,Math.min(255,Math.round((e+0.3)/1.0*255)));
+    hist[q]++;
+  }
+  let th=otsu(hist,n)/255*1.0-0.3;
+  th=Math.max(th,0.04);
+  let mask=new Uint8Array(n), vegN=0;
+  for(let p=0;p<n;p++){ if(ex[p]>th){mask[p]=1;vegN++;} }
+  if(vegN<n*0.002) return [];
+
+  /* Dunkle Kronen von hellem Gras trennen, falls deutlich unterscheidbar */
+  const bh=new Uint32Array(256);
+  for(let p=0;p<n;p++) if(mask[p]) bh[Math.min(255,br[p]|0)]++;
+  const bt=otsu(bh,vegN);
+  let nd=0,sd=0,nl=0,sl=0;
+  for(let p=0;p<n;p++) if(mask[p]){ if(br[p]<=bt){nd++;sd+=br[p];} else {nl++;sl+=br[p];} }
+  if(nd>vegN*0.03 && nl>vegN*0.3 && (sl/nl-sd/nd)>28){
+    for(let p=0;p<n;p++) if(mask[p]&&br[p]>bt) mask[p]=0;
+  }
+
+  /* Rauschen glätten (3x3-Mehrheit) */
+  const sm=new Uint8Array(n);
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+    const p=y*w+x; let c=0;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) c+=mask[p+dy*w+dx];
+    sm[p]=c>=5?1:0;
+  }
+  mask=sm;
+
+  /* Abstandskarte (Chamfer) */
+  const INF=1e9, d=new Float32Array(n);
+  for(let p=0;p<n;p++) d[p]=mask[p]?INF:0;
+  const A=1,B=1.4142;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const p=y*w+x; if(!mask[p]) continue; let v=d[p];
+    if(x>0) v=Math.min(v,d[p-1]+A); else v=Math.min(v,1);
+    if(y>0){ v=Math.min(v,d[p-w]+A); if(x>0) v=Math.min(v,d[p-w-1]+B); if(x<w-1) v=Math.min(v,d[p-w+1]+B); } else v=Math.min(v,1);
+    d[p]=v;
+  }
+  for(let y=h-1;y>=0;y--) for(let x=w-1;x>=0;x--){
+    const p=y*w+x; if(!mask[p]) continue; let v=d[p];
+    if(x<w-1) v=Math.min(v,d[p+1]+A); else v=Math.min(v,1);
+    if(y<h-1){ v=Math.min(v,d[p+w]+A); if(x<w-1) v=Math.min(v,d[p+w+1]+B); if(x>0) v=Math.min(v,d[p+w-1]+B); } else v=Math.min(v,1);
+    d[p]=v;
+  }
+
+  /* Kronenmitten = lokale Maxima der Abstandskarte */
+  const minR=Math.max(3,w*0.011), maxR=w*0.2, cand=[];
+  for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++){
+    const p=y*w+x, v=d[p];
+    if(v<minR||v>maxR) continue;
+    let ok=true;
+    for(let dy=-2;dy<=2&&ok;dy++) for(let dx=-2;dx<=2;dx++){
+      if(!dx&&!dy) continue;
+      const q=p+dy*w+dx;
+      if(d[q]>v||(d[q]===v&&q<p)){ok=false;break;}
+    }
+    if(ok) cand.push([v,x,y]);
+  }
+  cand.sort((a,b)=>b[0]-a[0]);
+  const out=[];
+  for(const [v,x,y] of cand){
+    let keep=true;
+    for(const o of out){
+      if(Math.hypot(o.cx-x,o.cy-y)<1.1*Math.max(o.r,v)){keep=false;break;}
+    }
+    if(keep) out.push({cx:x,cy:y,r:v});
+  }
+  return out;
+}
+/* CORE-END */
+
+/* TRACKER-START */
+function makeTracker(W,H,opts){
+  opts=opts||{};
+  const T={tracks:[],gx:0,gy:0,nextId:1,count:0,W:W,H:H,minHits:opts.minHits||3,maxD:opts.maxD||W*0.14,edgeCreate:opts.edgeCreate===true};
+  T.update=function(dets,t){
+    const alive=T.tracks.filter(k=>k.alive), pairs=[];
+    alive.forEach((k,i)=>dets.forEach((b,j)=>{
+      const d=Math.hypot(b.cx-(k.cx+T.gx),b.cy-(k.cy+T.gy));
+      if(d<T.maxD) pairs.push([d,i,j]);
+    }));
+    pairs.sort((a,b)=>a[0]-b[0]);
+    const uT=new Set(),uD=new Set(),dx=[],dy=[];
+    pairs.forEach(([d,i,j])=>{
+      if(uT.has(i)||uD.has(j)) return;
+      uT.add(i);uD.add(j);
+      const k=alive[i],b=dets[j];
+      dx.push(b.cx-k.cx);dy.push(b.cy-k.cy);
+      k.cx=b.cx;k.cy=b.cy;k.r=b.r;k.hits++;k.missed=0;k.seenNow=true;
+    });
+    alive.forEach((k,i)=>{ if(uT.has(i)) return; k.cx+=T.gx;k.cy+=T.gy;k.missed++;k.seenNow=false; if(k.missed>4) k.alive=false; });
+    dets.forEach((b,j)=>{
+      if(uD.has(j)) return;
+      if(!T.edgeCreate && (b.cx-b.r<1||b.cy-b.r<1||b.cx+b.r>T.W-1||b.cy+b.r>T.H-1)) return;
+      T.tracks.push({id:T.nextId++,cx:b.cx,cy:b.cy,r:b.r,hits:1,missed:0,alive:true,confirmed:false,excluded:false,seenNow:true,num:0,t:t,nx:0,ny:0});
+    });
+    if(dx.length>=2){
+      const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
+      T.gx=0.6*T.gx+0.4*med(dx);T.gy=0.6*T.gy+0.4*med(dy);
+    }
+    T.tracks.forEach(k=>{
+      if(!k.confirmed&&k.hits>=T.minHits){ k.confirmed=true;k.num=++T.count;k.t=t;k.nx=k.cx/T.W;k.ny=k.cy/T.H; }
+    });
+  };
+  T.counted=()=>T.tracks.filter(k=>k.confirmed&&!k.excluded);
+  return T;
+}
+/* TRACKER-END */
+
+
+</script>
+<script>
 (function(){
-const $ = id => document.getElementById(id);
-const video=$('v'), ov=$('ov'), work=$('work'), srv=$('srv');
-const S = { srt:[], tracks:[], count:0, gx:0, gy:0, nextId:1, running:false, t:0, w:320, h:180, bearing:0, markers:new Map(), lastMap:0 };
+const $=id=>document.getElementById(id);
+const video=$('v'), view=$('view'), small=$('small');
+const S={srt:[],tracker:null,run:0,W:400,H:225,mode:'',map:null,markers:new Map(),trackLine:null,bearing:0,done:false,t:0,fileName:''};
+const FOV=74;
 
-/* ---------- Eingaben ---------- */
-const sliders = {thr:v=>(+v).toFixed(3).replace(/0$/,''), bmax:v=>v, amin:v=>v, step:v=>(+v).toFixed(2)+' s', dist:v=>v+' px', hits:v=>v, fov:v=>v+'°', rot:v=>v+'°', score:v=>(+v).toFixed(2)};
-Object.keys(sliders).forEach(k=>{ const el=$(k), out=$(k+'V'); const f=()=>{ out.textContent=sliders[k](el.value); }; el.addEventListener('input',f); f(); });
-$('mode').addEventListener('change',()=>{ const s=$('mode').value==='server'; $('serverbox').hidden=!s; $('colorbox').hidden=s; });
+function say(msg,err){ const s=$('status'); s.textContent=msg||''; s.className=err?'err':''; }
+window.addEventListener('error',e=>{ say('Es ist ein Fehler aufgetreten: '+e.message,true); });
+window.addEventListener('unhandledrejection',e=>{ say('Es ist ein Fehler aufgetreten: '+(e.reason&&e.reason.message||e.reason),true); });
 
-/* ---------- Karte ---------- */
-const map = L.map('map').setView([51.16,10.45],6);
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'});
-sat.addTo(map);
-L.control.layers({'Satellit':sat,'Straßenkarte':osm}).addTo(map);
-let trackLine=null;
+/* ---------- Dateien annehmen ---------- */
+const drop=$('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
+$('file').addEventListener('change',e=>handle([...e.target.files]));
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{ if(e.target!==drop&&!drop.contains(e.target)){e.preventDefault();handle([...e.dataTransfer.files]);} });
 
-/* ---------- SRT lesen ---------- */
+async function handle(files){
+  if(!files.length) return;
+  const isSrt=f=>/\.srt$/i.test(f.name);
+  const srt=files.find(isSrt);
+  const media=files.find(f=>!isSrt(f)&&(f.type.startsWith('video/')||f.type.startsWith('image/')||/\.(mp4|mov|m4v|jpe?g|png|webp)$/i.test(f.name)));
+  if(srt){ S.srt=parseSrt(await srt.text()); showTrack(); if(!media&&S.done) { finishGeo(); return; } }
+  if(!media){ if(!srt){ $('work').style.display='block'; say('Diese Datei kenne ich nicht. Bitte ein Video (.mp4, .mov) oder Foto (.jpg, .png) wählen.',true);} return; }
+  start(media);
+}
+
+/* ---------- GPS ---------- */
 function parseSrt(txt){
   const out=[];
   txt.split(/\r?\n\r?\n/).forEach(b=>{
     const tm=b.match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->/);
     const la=b.match(/latitude\s*:\s*(-?[\d.]+)/i), lo=b.match(/longitude\s*:\s*(-?[\d.]+)/i), al=b.match(/rel_alt\s*:\s*(-?[\d.]+)/i);
     if(!tm||!la||!lo) return;
-    const t=(+tm[1])*3600+(+tm[2])*60+(+tm[3])+(+tm[4])/1000;
-    out.push({t, lat:+la[1], lon:+lo[1], alt: al?+al[1]:30});
+    out.push({t:(+tm[1])*3600+(+tm[2])*60+(+tm[3])+(+tm[4])/1000, lat:+la[1], lon:+lo[1], alt:al?+al[1]:30});
   });
   return out.filter(p=>p.lat||p.lon).sort((a,b)=>a.t-b.t);
 }
 function posAt(t){
   const a=S.srt; if(!a.length) return null;
-  let lo=0, hi=a.length-1;
+  let lo=0,hi=a.length-1;
   while(lo<hi){ const m=(lo+hi)>>1; if(a[m].t<t) lo=m+1; else hi=m; }
-  if(lo>0 && Math.abs(a[lo-1].t-t)<Math.abs(a[lo].t-t)) lo--;
+  if(lo>0&&Math.abs(a[lo-1].t-t)<Math.abs(a[lo].t-t)) lo--;
   return a[lo];
 }
 function bearingAt(t){
-  const p1=posAt(t-1), p2=posAt(t+1); if(!p1||!p2) return S.bearing;
+  const p1=posAt(t-1),p2=posAt(t+1); if(!p1||!p2) return S.bearing;
   const dN=(p2.lat-p1.lat)*111320, dE=(p2.lon-p1.lon)*111320*Math.cos(p1.lat*Math.PI/180);
   if(Math.hypot(dN,dE)<0.7) return S.bearing;
-  S.bearing=Math.atan2(dE,dN); return S.bearing;
+  return S.bearing=Math.atan2(dE,dN);
 }
-function treeGeo(t,cx,cy){
-  const p=posAt(t); if(!p) return null;
-  const b=bearingAt(t)+(+$('rot').value)*Math.PI/180;
-  const gw=2*Math.max(p.alt,1)*Math.tan((+$('fov').value)*Math.PI/360), gh=gw*S.h/S.w;
-  const fwd=-(cy/S.h-0.5)*gh, right=(cx/S.w-0.5)*gw;
+function geoOf(k){
+  const p=posAt(k.t); if(!p) return null;
+  const b=bearingAt(k.t), gw=2*Math.max(p.alt,1)*Math.tan(FOV*Math.PI/360), gh=gw*S.H/S.W;
+  const fwd=-(k.ny-0.5)*gh, right=(k.nx-0.5)*gw;
   const east=fwd*Math.sin(b)+right*Math.cos(b), north=fwd*Math.cos(b)-right*Math.sin(b);
   return {lat:p.lat+north/111320, lon:p.lon+east/(111320*Math.cos(p.lat*Math.PI/180))};
 }
 
-/* ---------- Erkennung: Farbfilter ---------- */
-function detectColor(){
-  const w=S.w,h=S.h, ctx=work.getContext('2d',{willReadFrequently:true});
-  ctx.drawImage(video,0,0,w,h);
-  const d=ctx.getImageData(0,0,w,h).data, thr=+$('thr').value, bmax=+$('bmax').value, amin=+$('amin').value;
-  const mask=new Uint8Array(w*h);
-  for(let i=0,p=0;i<d.length;i+=4,p++){
-    const r=d[i],g=d[i+1],b=d[i+2], s=r+g+b+1;
-    mask[p]=((2*g-r-b)/s>thr && s/3<=bmax)?1:0;
-  }
-  const seen=new Uint8Array(w*h), st=new Int32Array(w*h), out=[], maxA=w*h*0.25;
-  for(let s0=0;s0<w*h;s0++){
-    if(!mask[s0]||seen[s0]) continue;
-    let sp=0; st[sp++]=s0; seen[s0]=1;
-    let x1=w,y1=h,x2=0,y2=0,a=0;
-    while(sp){
-      const p=st[--sp], x=p%w, y=(p/w)|0; a++;
-      if(x<x1)x1=x; if(x>x2)x2=x; if(y<y1)y1=y; if(y>y2)y2=y;
-      if(x>0&&mask[p-1]&&!seen[p-1]){seen[p-1]=1;st[sp++]=p-1}
-      if(x<w-1&&mask[p+1]&&!seen[p+1]){seen[p+1]=1;st[sp++]=p+1}
-      if(y>0&&mask[p-w]&&!seen[p-w]){seen[p-w]=1;st[sp++]=p-w}
-      if(y<h-1&&mask[p+w]&&!seen[p+w]){seen[p+w]=1;st[sp++]=p+w}
-    }
-    const bw=x2-x1+1, bh=y2-y1+1;
-    if(a>=amin && a<=maxA && bw/bh<3 && bh/bw<3) out.push([x1,y1,x2+1,y2+1]);
-  }
-  return out;
+/* ---------- Karte (optional) ---------- */
+function ensureMap(){
+  if(S.map||typeof L==='undefined') return !!S.map;
+  try{
+    $('mapcard').style.display='block';
+    S.map=L.map('map').setView([51.16,10.45],6);
+    const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'});
+    const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+    sat.addTo(S.map); L.control.layers({'Satellit':sat,'Straßenkarte':osm}).addTo(S.map);
+    return true;
+  }catch(e){ $('mapcard').style.display='none'; S.map=null; return false; }
 }
-
-/* ---------- Erkennung: KI-Server ---------- */
-async function detectServer(){
-  const sw=Math.min(960,video.videoWidth), sh=Math.round(sw*video.videoHeight/video.videoWidth);
-  srv.width=sw; srv.height=sh; srv.getContext('2d').drawImage(video,0,0,sw,sh);
-  const blob=await new Promise(r=>srv.toBlob(r,'image/jpeg',0.85));
-  const fd=new FormData(); fd.append('file',blob,'frame.jpg');
-  const base=$('url').value.replace(/\/+$/,'');
-  const res=await fetch(base+'/detect?score='+$('score').value,{method:'POST',body:fd});
-  if(!res.ok) throw new Error('Server antwortet mit '+res.status);
-  const j=await res.json(), k=S.w/j.width;
-  return j.boxes.map(b=>[b[0]*k,b[1]*k,b[2]*k,b[3]*k]);
-}
-
-/* ---------- Verfolgen und Zählen ---------- */
-function touchesEdge(b){ const m=3; return b[0]<m||b[1]<m||b[2]>S.w-m||b[3]>S.h-m; }
-function track(dets,t){
-  const alive=S.tracks.filter(k=>k.alive), maxD=+$('dist').value, minHits=+$('hits').value;
-  const pairs=[];
-  alive.forEach((k,i)=>dets.forEach((b,j)=>{
-    const cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
-    const d=Math.hypot(cx-(k.cx+S.gx), cy-(k.cy+S.gy));
-    if(d<maxD) pairs.push([d,i,j]);
-  }));
-  pairs.sort((a,b)=>a[0]-b[0]);
-  const usedT=new Set(), usedD=new Set(), disp=[];
-  pairs.forEach(([d,i,j])=>{
-    if(usedT.has(i)||usedD.has(j)) return;
-    usedT.add(i); usedD.add(j);
-    const k=alive[i], b=dets[j], cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2;
-    disp.push([cx-k.cx, cy-k.cy]);
-    k.cx=cx; k.cy=cy; k.box=b; k.hits++; k.missed=0; k.seenNow=true;
-  });
-  alive.forEach((k,i)=>{ if(usedT.has(i)) return; k.cx+=S.gx; k.cy+=S.gy; k.missed++; k.seenNow=false; if(k.missed>4) k.alive=false; });
-  dets.forEach((b,j)=>{
-    if(usedD.has(j)||touchesEdge(b)) return;
-    S.tracks.push({id:S.nextId++,box:b,cx:(b[0]+b[2])/2,cy:(b[1]+b[3])/2,hits:1,missed:0,alive:true,confirmed:false,excluded:false,seenNow:true,num:0,lat:null,lon:null,t:t});
-  });
-  if(disp.length>=2){
-    const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
-    S.gx=0.6*S.gx+0.4*med(disp.map(x=>x[0])); S.gy=0.6*S.gy+0.4*med(disp.map(x=>x[1]));
-  }
-  S.tracks.forEach(k=>{
-    if(!k.confirmed && k.hits>=minHits){
-      k.confirmed=true; k.num=++S.count; k.t=t;
-      const g=treeGeo(t,k.cx,k.cy); if(g){k.lat=g.lat;k.lon=g.lon;}
-    }
-  });
-}
-const counted=()=>S.tracks.filter(k=>k.confirmed&&!k.excluded);
-
-/* ---------- Zeichnen ---------- */
-function draw(){
-  const r=video.getBoundingClientRect(); ov.width=r.width; ov.height=r.height;
-  const c=ov.getContext('2d'), sx=ov.width/S.w, sy=ov.height/S.h;
-  c.clearRect(0,0,ov.width,ov.height); c.font='12px Segoe UI, sans-serif'; c.textBaseline='top';
-  S.tracks.forEach(k=>{
-    if(!k.alive||!k.seenNow) return;
-    const [x1,y1,x2,y2]=k.box, X=x1*sx, Y=y1*sy, W=(x2-x1)*sx, H=(y2-y1)*sy;
-    const col = k.excluded ? '#d64545' : k.confirmed ? '#38d27a' : '#ffa24a';
-    c.lineWidth = k.confirmed ? 2 : 1; c.strokeStyle=col; c.strokeRect(X,Y,W,H);
-    if(k.confirmed){ c.fillStyle=col; c.fillText(k.excluded?'×':String(k.num),X+2,Y+2); }
-  });
-}
-ov.addEventListener('click',e=>{
-  const r=ov.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.w, y=(e.clientY-r.top)/r.height*S.h;
-  const hit=S.tracks.filter(k=>k.alive&&k.seenNow&&x>=k.box[0]&&x<=k.box[2]&&y>=k.box[1]&&y<=k.box[3]).pop();
-  if(hit){ hit.excluded=!hit.excluded; draw(); updateUI(true); }
-});
-window.addEventListener('resize',draw);
-
-function fmt(t){ const m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+String(s).padStart(2,'0'); }
-function updateUI(force){
-  $('n').textContent=counted().length;
-  $('exc').textContent=S.tracks.filter(k=>k.confirmed&&k.excluded).length;
-  $('live').textContent=S.tracks.filter(k=>k.alive&&k.seenNow).length;
-  $('tt').textContent=fmt(S.t);
-  const hasData=counted().length>0;
-  ['expCsv','expJson','expKml'].forEach(id=>$(id).disabled=!hasData);
-  const now=performance.now();
-  if(force||now-S.lastMap>800){ S.lastMap=now; updateMap(); }
+function showTrack(){
+  if(!S.srt.length||!ensureMap()) return;
+  if(S.trackLine) S.map.removeLayer(S.trackLine);
+  S.trackLine=L.polyline(S.srt.map(p=>[p.lat,p.lon]),{color:'#ffd23f',weight:3}).addTo(S.map);
+  setTimeout(()=>{ S.map.invalidateSize(); S.map.fitBounds(S.trackLine.getBounds(),{padding:[30,30]}); },50);
 }
 function updateMap(){
-  S.tracks.forEach(k=>{
-    if(!k.confirmed||k.lat==null) return;
+  if(!S.map||!S.tracker||!S.srt.length) return;
+  S.tracker.tracks.forEach(k=>{
+    if(!k.confirmed) return;
+    if(!k.geo) k.geo=geoOf(k); if(!k.geo) return;
     let m=S.markers.get(k.id);
-    if(!m){ m=L.circleMarker([k.lat,k.lon],{radius:4,weight:1,color:'#fff',fillColor:'#0f6a8a',fillOpacity:.95}).addTo(map); S.markers.set(k.id,m); }
+    if(!m){
+      m=L.circleMarker([k.geo.lat,k.geo.lon],{radius:5,weight:1,color:'#fff',fillOpacity:.95}).addTo(S.map);
+      m.on('click',()=>{ k.excluded=!k.excluded; refresh(); updateMap(); });
+      S.markers.set(k.id,m);
+    }
     m.setStyle({fillColor:k.excluded?'#d64545':'#2fd17a',fillOpacity:k.excluded?.4:.95});
   });
 }
+function finishGeo(){ if(S.tracker){ showTrack(); updateMap(); refresh(); } }
+
+/* ---------- Anzeige ---------- */
+function refresh(){
+  const n=S.tracker?S.tracker.counted().length:0;
+  $('n').textContent=n;
+  const has=n>0&&S.done;
+  $('expCsv').disabled=!has; $('expKml').disabled=!has;
+}
+function drawFrame(src,sw,sh){
+  const c=view.getContext('2d'), vw=view.width, vh=Math.round(vw*sh/sw);
+  if(view.height!==vh) view.height=vh;
+  c.drawImage(src,0,0,vw,vh);
+  const k=vw/S.W; c.lineWidth=2; c.font='bold 13px Segoe UI, sans-serif'; c.textBaseline='middle'; c.textAlign='center';
+  S.tracker.tracks.forEach(t=>{
+    if(!t.alive||!t.seenNow||(!t.confirmed&&!t.excluded&&S.mode==='video'&&false)) return;
+    const col=t.excluded?'#e5484d':t.confirmed?'#3ddc84':'#ffb24a';
+    c.strokeStyle=col; c.beginPath(); c.arc(t.cx*k,t.cy*k,Math.max(4,t.r*k),0,6.2832); c.stroke();
+    if(t.confirmed){ c.fillStyle=col; c.fillText(t.excluded?'×':String(t.num),t.cx*k,t.cy*k); }
+  });
+}
+view.addEventListener('click',e=>{
+  if(!S.tracker) return;
+  const r=view.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.W, y=(e.clientY-r.top)/r.height*S.W*view.height/view.width;
+  let best=null,bd=1e9;
+  S.tracker.tracks.forEach(t=>{ if(!t.alive||!t.seenNow) return; const d=Math.hypot(t.cx-x,t.cy-y); if(d<=Math.max(t.r,8)&&d<bd){bd=d;best=t;} });
+  if(best){ best.excluded=!best.excluded; redraw(); refresh(); updateMap(); }
+});
+let lastSrc=null;
+function redraw(){ if(lastSrc) drawFrame(lastSrc.el,lastSrc.w,lastSrc.h); }
+
+function fmtDur(s){
+  s=Math.max(0,Math.round(s)); if(s<5) return 'wenige Sekunden';
+  const m=Math.floor(s/60), r=s%60;
+  return m>0 ? m+' Min '+String(r).padStart(2,'0')+' s' : r+' s';
+}
 
 /* ---------- Ablauf ---------- */
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function reset(){
+  S.run++; S.tracker=null; S.done=false; S.t=0; S.bearing=0;
+  if(S.map){ S.markers.forEach(m=>S.map.removeLayer(m)); }
+  S.markers.clear(); lastSrc=null;
+  $('n').textContent='0'; $('bar').style.width='0'; $('eta').textContent='Wird vorbereitet …'; say('');
+  $('expCsv').disabled=true; $('expKml').disabled=true; $('cancel').disabled=false;
+}
+async function start(file){
+  reset(); const run=S.run;
+  S.fileName=file.name.replace(/\.[^.]+$/,'');
+  $('work').style.display='block';
+  const isImg=file.type.startsWith('image/')||/\.(jpe?g|png|webp)$/i.test(file.name);
+  try{
+    if(isImg) await analyseImage(file,run); else await analyseVideo(file,run);
+  }catch(err){
+    if(run!==S.run) return;
+    say(err.message||String(err),true); $('eta').textContent='Das hat nicht geklappt.';
+  }
+}
+function loadImage(file){
+  return new Promise((res,rej)=>{
+    const img=new Image(); img.onload=()=>res(img);
+    img.onerror=()=>rej(new Error('Das Foto konnte nicht geöffnet werden.'));
+    img.src=URL.createObjectURL(file);
+  });
+}
+async function analyseImage(file,run){
+  S.mode='image'; S.W=640;
+  const img=await loadImage(file); if(run!==S.run) return;
+  S.H=Math.round(S.W*img.naturalHeight/img.naturalWidth);
+  small.width=S.W; small.height=S.H;
+  const c=small.getContext('2d',{willReadFrequently:true}); c.drawImage(img,0,0,S.W,S.H);
+  const dets=findTrees(c.getImageData(0,0,S.W,S.H).data,S.W,S.H);
+  S.tracker=makeTracker(S.W,S.H,{minHits:1,edgeCreate:true});
+  S.tracker.update(dets,0);
+  lastSrc={el:img,w:img.naturalWidth,h:img.naturalHeight}; redraw();
+  S.done=true; $('bar').style.width='100%'; $('eta').textContent='Fertig.';
+  say(S.tracker.counted().length+' Bäume im Foto gefunden. Teile des Randes können fehlen, wenn Bäume angeschnitten sind.');
+  $('cancel').disabled=true; refresh();
+}
 function seek(t){
   return new Promise(res=>{
     if(Math.abs(video.currentTime-t)<0.001) return res();
-    const done=()=>{video.removeEventListener('seeked',done);res()};
-    video.addEventListener('seeked',done); video.currentTime=t;
-    setTimeout(done,2500);
+    let fin=false; const done=()=>{ if(fin) return; fin=true; video.removeEventListener('seeked',done); res(); };
+    video.addEventListener('seeked',done); video.currentTime=t; setTimeout(done,3000);
   });
 }
-async function run(){
-  if(S.running){ S.running=false; return; }
-  S.running=true; $('go').textContent='Pausieren'; $('status').textContent='Analyse läuft …';
-  const mode=$('mode').value;
-  try{
-    while(S.running && S.t<video.duration){
-      await seek(S.t);
-      S.w=320; S.h=Math.round(320*video.videoHeight/video.videoWidth); work.width=S.w; work.height=S.h;
-      const dets = mode==='server' ? await detectServer() : detectColor();
-      track(dets,S.t); draw(); updateUI();
-      $('bar').style.width=(100*S.t/video.duration)+'%';
-      S.t+=+$('step').value;
-      if(mode==='color') await sleep(0);
-    }
-    if(S.t>=video.duration){ $('status').textContent='Fertig. '+counted().length+' Bäume gezählt. Prüfe die Kästen und exportiere das Ergebnis.'; $('bar').style.width='100%'; }
-    else $('status').textContent='Pausiert bei '+fmt(S.t)+'.';
-  }catch(err){
-    $('status').textContent='Fehler: '+err.message+(mode==='server'?' (Läuft der KI-Server und stimmt die Adresse?)':'');
+async function analyseVideo(file,run){
+  S.mode='video';
+  video.src=URL.createObjectURL(file);
+  await new Promise((res,rej)=>{
+    video.onloadedmetadata=()=>res();
+    video.onerror=()=>rej(new Error('Dieses Video kann der Browser nicht öffnen. Bitte Chrome oder Edge nutzen. Wenn es weiter nicht klappt, ist das Video vermutlich im Format H.265 und muss nach H.264 (.mp4) umgewandelt werden.'));
+  });
+  if(run!==S.run) return;
+  const dur=video.duration; if(!isFinite(dur)||dur<=0) throw new Error('Die Länge des Videos konnte nicht gelesen werden.');
+  S.W=400; S.H=Math.round(S.W*video.videoHeight/video.videoWidth); small.width=S.W; small.height=S.H;
+  const step = dur<=120?0.25 : dur<=420?0.5 : 1.0;
+  const total=Math.ceil(dur/step), c=small.getContext('2d',{willReadFrequently:true});
+  S.tracker=makeTracker(S.W,S.H,{minHits:3});
+  const t0=performance.now(); let i=0;
+  say('Das Video wird Bild für Bild angesehen. Du kannst das Fenster offen lassen.');
+  for(let t=0;t<dur && run===S.run;t+=step,i++){
+    await seek(t); if(run!==S.run) return;
+    c.drawImage(video,0,0,S.W,S.H);
+    const dets=findTrees(c.getImageData(0,0,S.W,S.H).data,S.W,S.H);
+    S.tracker.update(dets,t); S.t=t;
+    lastSrc={el:video,w:video.videoWidth,h:video.videoHeight}; redraw();
+    const frac=(i+1)/total, el=(performance.now()-t0)/1000;
+    $('bar').style.width=Math.min(100,frac*100).toFixed(1)+'%';
+    $('eta').textContent=Math.round(Math.min(100,frac*100))+' %, noch ca. '+fmtDur(el/frac-el);
+    $('n').textContent=S.tracker.counted().length;
+    if(i%8===0) updateMap();
+    if(i%4===0) await new Promise(r=>setTimeout(r,0));
   }
-  S.running=false; $('go').textContent=S.t>=video.duration?'Neu starten':'Zählung fortsetzen'; updateUI(true);
+  if(run!==S.run) return;
+  S.done=true; $('bar').style.width='100%'; $('eta').textContent='Fertig.';
+  say('Fertig. Prüfe kurz die Kreise im Bild. Falsche kannst du anklicken.');
+  $('cancel').disabled=true; updateMap(); refresh();
 }
-function resetAll(){
-  S.running=false; S.tracks=[]; S.count=0; S.gx=0; S.gy=0; S.nextId=1; S.t=0; S.bearing=0;
-  S.markers.forEach(m=>map.removeLayer(m)); S.markers.clear();
-  $('bar').style.width='0'; $('go').textContent='Zählung starten';
-  ov.getContext('2d').clearRect(0,0,ov.width,ov.height); updateUI(true);
-  $('status').textContent=video.src?'Zurückgesetzt. Bereit.':'Lade ein Video, um zu beginnen.';
-}
-$('go').addEventListener('click',()=>{ if(S.t>=video.duration) resetAll(); run(); });
-$('reset').addEventListener('click',resetAll);
 
-$('fv').addEventListener('change',e=>{
-  const f=e.target.files[0]; if(!f) return;
-  resetAll(); video.src=URL.createObjectURL(f);
-  video.addEventListener('loadedmetadata',()=>{ $('go').disabled=false; $('reset').disabled=false; $('status').textContent='Video geladen ('+fmt(video.duration)+'). Weiter mit der GPS-Datei oder direkt starten.'; },{once:true});
-  video.addEventListener('error',()=>{ $('status').textContent='Dieses Videoformat kann der Browser nicht abspielen. Nutze Chrome oder Edge oder wandle das Video in H.264 (.mp4) um.'; },{once:true});
-});
-$('fs').addEventListener('change',async e=>{
-  const f=e.target.files[0]; if(!f) return;
-  S.srt=parseSrt(await f.text());
-  if(trackLine){ map.removeLayer(trackLine); trackLine=null; }
-  if(!S.srt.length){ $('status').textContent='In der .srt wurden keine GPS-Daten gefunden.'; return; }
-  trackLine=L.polyline(S.srt.map(p=>[p.lat,p.lon]),{color:'#ffd23f',weight:3}).addTo(map);
-  map.fitBounds(trackLine.getBounds(),{padding:[30,30]});
-  $('status').textContent='GPS-Daten geladen: '+S.srt.length+' Punkte.';
-});
+$('cancel').addEventListener('click',()=>{ S.run++; say('Abgebrochen.'); $('eta').textContent='Abgebrochen.'; $('cancel').disabled=true; S.done=!!S.tracker; refresh(); });
+$('again').addEventListener('click',()=>{ reset(); $('work').style.display='none'; $('mapcard').style.display=S.srt.length&&S.map?'block':'none'; $('file').value=''; window.scrollTo(0,0); });
 
-/* ---------- Export ---------- */
+/* ---------- Speichern ---------- */
 function save(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
-const geoTrees=()=>counted().filter(k=>k.lat!=null);
+function rows(){ return S.tracker.counted().map((k,i)=>{ const g=S.srt.length?(k.geo||(k.geo=geoOf(k))):null; return {nr:i+1,t:k.t,lat:g&&g.lat,lon:g&&g.lon}; }); }
 $('expCsv').addEventListener('click',()=>{
-  const rows=['nr;sekunde;breitengrad;laengengrad'].concat(counted().map((k,i)=>[i+1,k.t.toFixed(2),k.lat==null?'':k.lat.toFixed(7),k.lon==null?'':k.lon.toFixed(7)].join(';')));
-  save('baeume.csv','\ufeff'+rows.join('\n'),'text/csv');
-});
-$('expJson').addEventListener('click',()=>{
-  const fc={type:'FeatureCollection',features:geoTrees().map((k,i)=>({type:'Feature',properties:{nr:i+1,sekunde:+k.t.toFixed(2)},geometry:{type:'Point',coordinates:[k.lon,k.lat]}}))};
-  save('baeume.geojson',JSON.stringify(fc,null,1),'application/geo+json');
+  const r=rows().map(o=>[o.nr,o.t.toFixed(1),o.lat?o.lat.toFixed(7):'',o.lon?o.lon.toFixed(7):''].join(';'));
+  save(S.fileName+'_baeume.csv','\ufeff'+['nr;sekunde;breitengrad;laengengrad'].concat(r).join('\n'),'text/csv');
 });
 $('expKml').addEventListener('click',()=>{
-  const pm=geoTrees().map((k,i)=>`<Placemark><name>Baum ${i+1}</name><Point><coordinates>${k.lon},${k.lat},0</coordinates></Point></Placemark>`).join('');
-  save('baeume.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Gezählte Bäume</name>${pm}</Document></kml>`,'application/vnd.google-earth.kml+xml');
+  const g=rows().filter(o=>o.lat);
+  if(!g.length){ say('Für Google Earth wird die .srt-Datei mit den GPS-Daten gebraucht. Wähle Video und .srt zusammen aus.',true); return; }
+  const pm=g.map(o=>`<Placemark><name>Baum ${o.nr}</name><Point><coordinates>${o.lon},${o.lat},0</coordinates></Point></Placemark>`).join('');
+  save(S.fileName+'_baeume.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Gezählte Bäume</name>${pm}</Document></kml>`,'application/vnd.google-earth.kml+xml');
 });
 })();
 </script>
