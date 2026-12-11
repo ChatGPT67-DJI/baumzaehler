@@ -8,56 +8,67 @@
 <style>
 :root{
   --bg:#e8ede6; --panel:#f6f8f4; --ink:#1b2a22; --muted:#5b6b62; --line:#c9d3c8;
-  --canopy:#2c7a4b; --canopy-d:#1f5a37; --pin:#0f6a8a;
+  --canopy:#2c7a4b; --canopy-d:#1f5a37; --pin:#0f6a8a; --err:#b3261e;
   --head:"Bahnschrift","Segoe UI",system-ui,sans-serif; --body:"Segoe UI",system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#141c17; --panel:#1c2620; --ink:#e4ece6; --muted:#97a89d; --line:#2f3d34; --canopy:#4fb27a; --canopy-d:#3b9463; --pin:#59b8d6; }
+  :root{ --bg:#141c17; --panel:#1c2620; --ink:#e4ece6; --muted:#97a89d; --line:#2f3d34; --canopy:#4fb27a; --canopy-d:#3b9463; --pin:#59b8d6; --err:#ff8a80; }
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
-.wrap{max-width:900px;margin:0 auto;padding:24px 16px 48px}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px 48px}
 h1{font-family:var(--head);font-weight:600;font-size:30px;margin:0 0 4px}
+h2{font-family:var(--head);font-size:18px;font-weight:600;margin:0 0 10px}
 .lead{margin:0 0 18px;color:var(--muted)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
 #drop{display:block;border:2px dashed var(--canopy);border-radius:8px;padding:38px 16px;text-align:center;cursor:pointer;background:var(--panel)}
 #drop.over{background:var(--bg);border-style:solid}
+#file:focus-visible + #drop{outline:3px solid var(--pin);outline-offset:3px}
 #drop b{display:block;font-family:var(--head);font-size:21px;font-weight:600;margin-bottom:4px}
 #drop span{color:var(--muted);font-size:14px}
-#file{position:absolute;opacity:0;width:1px;height:1px}
-#file:focus-visible + #drop{outline:3px solid var(--pin);outline-offset:3px}
+.opt{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
+select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink)}
 #work{display:none}
 .top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
 .count{font-family:var(--head);font-size:76px;font-weight:600;line-height:1;color:var(--canopy)}
 .count small{display:block;font-size:15px;font-weight:400;color:var(--muted);margin-top:2px}
 .prog{flex:1 1 260px}
 .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--canopy);transition:width .2s}
-#eta{margin-top:6px;font-size:15px}
+.bar i{display:block;height:100%;width:0;background:var(--canopy);transition:width .3s}
+#eta{margin-top:6px}
 #status{margin-top:4px;color:var(--muted);font-size:14px;min-height:20px}
-#status.err{color:#c0392b;font-weight:600}
-canvas#view{display:block;width:100%;height:auto;border-radius:6px;background:#000;margin-top:14px;cursor:pointer}
-.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
+#status.err{color:var(--err);font-weight:600}
+#prev{display:block;width:100%;height:auto;border-radius:6px;background:#000;margin-top:14px;min-height:120px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 button{font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--canopy-d);background:var(--canopy);color:#fff;padding:9px 14px;font-weight:600}
 button.sec{background:transparent;color:var(--ink);border-color:var(--line)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible{outline:2px solid var(--pin);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin:8px 0 0}
 #mapcard{display:none}
 #map{height:420px;border-radius:6px;border:1px solid var(--line)}
-h2{font-family:var(--head);font-size:18px;font-weight:600;margin:0 0 10px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Baumzähler</h1>
-  <p class="lead">Video oder Foto von oben hochladen. Die Seite zählt die Bäume selbst.</p>
+  <p class="lead">Drohnenvideo von oben hochladen. Die KI erkennt jede Baumkrone, setzt einen Kasten darum und zählt sie.</p>
 
-  <input type="file" id="file" multiple accept="video/*,image/*,.srt,.mov,.mp4">
-  <label id="drop" for="file">
-    <b>Video oder Foto hier ablegen oder anklicken</b>
-    <span>Für eine Karte zusätzlich die .srt-Datei zum Video auswählen (beide Dateien zusammen markieren).</span>
-  </label>
+  <div id="conn" class="card" style="display:none">
+    <h2>Noch nicht mit der KI verbunden</h2>
+    <p>Starte dein Colab-Notebook. Die letzte Zelle zeigt einen Link, den du antippst. Alternativ fügst du hier die Adresse ein, die dort steht (beginnt mit https://).</p>
+    <div class="row"><input type="text" id="apiIn" placeholder="https://....trycloudflare.com" style="flex:1 1 260px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)"><button id="apiGo">Verbinden</button></div>
+    <p class="hint" id="apiMsg"></p>
+  </div>
+
+  <div id="start" style="display:none">
+    <input type="file" id="file" multiple accept="video/*,.srt,.mov,.mp4">
+    <label id="drop" for="file">
+      <b>Video hier ablegen oder anklicken</b>
+      <span>Für eine Karte zusätzlich die .srt-Datei zum Video mit auswählen (beide Dateien zusammen markieren).</span>
+    </label>
+  </div>
 
   <div id="work">
     <div class="card">
@@ -65,16 +76,17 @@ h2{font-family:var(--head);font-size:18px;font-weight:600;margin:0 0 10px}
         <div class="count"><span id="n">0</span><small>Bäume gezählt</small></div>
         <div class="prog">
           <div class="bar"><i id="bar"></i></div>
-          <div id="eta">Wird vorbereitet …</div>
+          <div id="eta">Wird hochgeladen …</div>
           <div id="status"></div>
         </div>
       </div>
-      <canvas id="view" width="800" height="450"></canvas>
-      <p class="hint">Falsch erkannt? Klicke im Bild auf den Kreis, dann wird er nicht mitgezählt.</p>
+      <img id="prev" alt="Aktuelles Bild mit Kästen um die Baumkronen">
+      <video id="res" controls playsinline style="display:none;width:100%;border-radius:6px;margin-top:14px;background:#000"></video>
       <div class="row">
         <button id="cancel" class="sec">Abbrechen</button>
-        <button id="expCsv" class="sec" disabled>Liste speichern (CSV)</button>
-        <button id="expKml" class="sec" disabled>Für Google Earth (KML)</button>
+        <button id="dlMedia" class="sec" disabled>Video mit Kästen speichern</button>
+        <button id="dlCsv" class="sec" disabled>Liste (CSV)</button>
+        <button id="dlKml" class="sec" disabled>Google Earth (KML)</button>
         <button id="again" class="sec">Neue Datei</button>
       </div>
     </div>
@@ -86,373 +98,122 @@ h2{font-family:var(--head);font-size:18px;font-weight:600;margin:0 0 10px}
   </div>
 </div>
 
-<video id="v" muted playsinline preload="auto" style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
-<canvas id="small" style="display:none"></canvas>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script>
-/* CORE-START */
-function otsu(hist, total){
-  let sum=0; for(let i=0;i<hist.length;i++) sum+=i*hist[i];
-  let wB=0,sumB=0,best=-1,thr=0;
-  for(let i=0;i<hist.length;i++){
-    wB+=hist[i]; if(!wB) continue;
-    const wF=total-wB; if(!wF) break;
-    sumB+=i*hist[i];
-    const mB=sumB/wB, mF=(sum-sumB)/wF, v=wB*wF*(mB-mF)*(mB-mF);
-    if(v>best){best=v;thr=i;}
-  }
-  return thr;
-}
-
-/* Findet Baumkronen in einem RGBA-Bild (data, w, h). Gibt [{cx,cy,r}] zurück. */
-function findTrees(data,w,h){
-  const n=w*h, ex=new Float32Array(n), br=new Float32Array(n);
-  const hist=new Uint32Array(256);
-  for(let i=0,p=0;p<n;i+=4,p++){
-    const r=data[i],g=data[i+1],b=data[i+2], s=r+g+b+1;
-    const e=(2*g-r-b)/s;
-    ex[p]=e; br[p]=s/3;
-    const q=Math.max(0,Math.min(255,Math.round((e+0.3)/1.0*255)));
-    hist[q]++;
-  }
-  let th=otsu(hist,n)/255*1.0-0.3;
-  th=Math.max(th,0.04);
-  let mask=new Uint8Array(n), vegN=0;
-  for(let p=0;p<n;p++){ if(ex[p]>th){mask[p]=1;vegN++;} }
-  if(vegN<n*0.002) return [];
-
-  /* Dunkle Kronen von hellem Gras trennen, falls deutlich unterscheidbar */
-  const bh=new Uint32Array(256);
-  for(let p=0;p<n;p++) if(mask[p]) bh[Math.min(255,br[p]|0)]++;
-  const bt=otsu(bh,vegN);
-  let nd=0,sd=0,nl=0,sl=0;
-  for(let p=0;p<n;p++) if(mask[p]){ if(br[p]<=bt){nd++;sd+=br[p];} else {nl++;sl+=br[p];} }
-  if(nd>vegN*0.03 && nl>vegN*0.3 && (sl/nl-sd/nd)>28){
-    for(let p=0;p<n;p++) if(mask[p]&&br[p]>bt) mask[p]=0;
-  }
-
-  /* Rauschen glätten (3x3-Mehrheit) */
-  const sm=new Uint8Array(n);
-  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
-    const p=y*w+x; let c=0;
-    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++) c+=mask[p+dy*w+dx];
-    sm[p]=c>=5?1:0;
-  }
-  mask=sm;
-
-  /* Abstandskarte (Chamfer) */
-  const INF=1e9, d=new Float32Array(n);
-  for(let p=0;p<n;p++) d[p]=mask[p]?INF:0;
-  const A=1,B=1.4142;
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const p=y*w+x; if(!mask[p]) continue; let v=d[p];
-    if(x>0) v=Math.min(v,d[p-1]+A); else v=Math.min(v,1);
-    if(y>0){ v=Math.min(v,d[p-w]+A); if(x>0) v=Math.min(v,d[p-w-1]+B); if(x<w-1) v=Math.min(v,d[p-w+1]+B); } else v=Math.min(v,1);
-    d[p]=v;
-  }
-  for(let y=h-1;y>=0;y--) for(let x=w-1;x>=0;x--){
-    const p=y*w+x; if(!mask[p]) continue; let v=d[p];
-    if(x<w-1) v=Math.min(v,d[p+1]+A); else v=Math.min(v,1);
-    if(y<h-1){ v=Math.min(v,d[p+w]+A); if(x<w-1) v=Math.min(v,d[p+w+1]+B); if(x>0) v=Math.min(v,d[p+w-1]+B); } else v=Math.min(v,1);
-    d[p]=v;
-  }
-
-  /* Kronenmitten = lokale Maxima der Abstandskarte */
-  const minR=Math.max(3,w*0.011), maxR=w*0.2, cand=[];
-  for(let y=2;y<h-2;y++) for(let x=2;x<w-2;x++){
-    const p=y*w+x, v=d[p];
-    if(v<minR||v>maxR) continue;
-    let ok=true;
-    for(let dy=-2;dy<=2&&ok;dy++) for(let dx=-2;dx<=2;dx++){
-      if(!dx&&!dy) continue;
-      const q=p+dy*w+dx;
-      if(d[q]>v||(d[q]===v&&q<p)){ok=false;break;}
-    }
-    if(ok) cand.push([v,x,y]);
-  }
-  cand.sort((a,b)=>b[0]-a[0]);
-  const out=[];
-  for(const [v,x,y] of cand){
-    let keep=true;
-    for(const o of out){
-      if(Math.hypot(o.cx-x,o.cy-y)<1.1*Math.max(o.r,v)){keep=false;break;}
-    }
-    if(keep) out.push({cx:x,cy:y,r:v});
-  }
-  return out;
-}
-/* CORE-END */
-
-/* TRACKER-START */
-function makeTracker(W,H,opts){
-  opts=opts||{};
-  const T={tracks:[],gx:0,gy:0,nextId:1,count:0,W:W,H:H,minHits:opts.minHits||3,maxD:opts.maxD||W*0.14,edgeCreate:opts.edgeCreate===true};
-  T.update=function(dets,t){
-    const alive=T.tracks.filter(k=>k.alive), pairs=[];
-    alive.forEach((k,i)=>dets.forEach((b,j)=>{
-      const d=Math.hypot(b.cx-(k.cx+T.gx),b.cy-(k.cy+T.gy));
-      if(d<T.maxD) pairs.push([d,i,j]);
-    }));
-    pairs.sort((a,b)=>a[0]-b[0]);
-    const uT=new Set(),uD=new Set(),dx=[],dy=[];
-    pairs.forEach(([d,i,j])=>{
-      if(uT.has(i)||uD.has(j)) return;
-      uT.add(i);uD.add(j);
-      const k=alive[i],b=dets[j];
-      dx.push(b.cx-k.cx);dy.push(b.cy-k.cy);
-      k.cx=b.cx;k.cy=b.cy;k.r=b.r;k.hits++;k.missed=0;k.seenNow=true;
-    });
-    alive.forEach((k,i)=>{ if(uT.has(i)) return; k.cx+=T.gx;k.cy+=T.gy;k.missed++;k.seenNow=false; if(k.missed>4) k.alive=false; });
-    dets.forEach((b,j)=>{
-      if(uD.has(j)) return;
-      if(!T.edgeCreate && (b.cx-b.r<1||b.cy-b.r<1||b.cx+b.r>T.W-1||b.cy+b.r>T.H-1)) return;
-      T.tracks.push({id:T.nextId++,cx:b.cx,cy:b.cy,r:b.r,hits:1,missed:0,alive:true,confirmed:false,excluded:false,seenNow:true,num:0,t:t,nx:0,ny:0});
-    });
-    if(dx.length>=2){
-      const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
-      T.gx=0.6*T.gx+0.4*med(dx);T.gy=0.6*T.gy+0.4*med(dy);
-    }
-    T.tracks.forEach(k=>{
-      if(!k.confirmed&&k.hits>=T.minHits){ k.confirmed=true;k.num=++T.count;k.t=t;k.nx=k.cx/T.W;k.ny=k.cy/T.H; }
-    });
-  };
-  T.counted=()=>T.tracks.filter(k=>k.confirmed&&!k.excluded);
-  return T;
-}
-/* TRACKER-END */
-
-
-</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const video=$('v'), view=$('view'), small=$('small');
-const S={srt:[],tracker:null,run:0,W:400,H:225,mode:'',map:null,markers:new Map(),trackLine:null,bearing:0,done:false,t:0,fileName:''};
-const FOV=74;
+let API=(location.hash.match(/api=([^&]+)/)||[])[1]; API=API?decodeURIComponent(API).replace(/\/+$/,''):'';
+let job=null, timer=null, map=null, markers=[], trackShown=false, polls=0, hasGps=false, finished=false;
 
-function say(msg,err){ const s=$('status'); s.textContent=msg||''; s.className=err?'err':''; }
-window.addEventListener('error',e=>{ say('Es ist ein Fehler aufgetreten: '+e.message,true); });
-window.addEventListener('unhandledrejection',e=>{ say('Es ist ein Fehler aufgetreten: '+(e.reason&&e.reason.message||e.reason),true); });
+function say(m,err){ const s=$('status'); s.textContent=m||''; s.className=err?'err':''; }
+function fmt(s){ s=Math.round(s); if(s<5) return 'wenige Sekunden'; const m=Math.floor(s/60),r=s%60; return m>0? m+' Min '+String(r).padStart(2,'0')+' s' : r+' s'; }
 
-/* ---------- Dateien annehmen ---------- */
+async function ping(){ try{ const r=await fetch(API+'/api/ping'); return r.ok; }catch(e){ return false; } }
+async function init(){ const ok=await ping(); $('conn').style.display=ok?'none':'block'; $('start').style.display=ok?'block':'none'; return ok; }
+$('apiGo').addEventListener('click',async()=>{ API=$('apiIn').value.trim().replace(/\/+$/,''); const ok=await init(); $('apiMsg').textContent=ok?'':'Keine Verbindung. Läuft Colab noch und stimmt die Adresse?'; });
+init();
+async function uploadFile(file,kind,onProg){
+  const CH=30*1024*1024, n=Math.max(1,Math.ceil(file.size/CH));
+  for(let i=0;i<n;i++){
+    const blob=file.slice(i*CH,Math.min(file.size,(i+1)*CH));
+    await post(API+'/api/upload?job='+job+'&kind='+kind+'&name='+encodeURIComponent(file.name)+'&part='+i+'&total='+n,blob,p=>{ if(onProg) onProg((i*CH+p*blob.size)/file.size); });
+  }
+}
 const drop=$('drop');
-['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',e=>handle([...e.dataTransfer.files]));
-$('file').addEventListener('change',e=>handle([...e.target.files]));
-window.addEventListener('dragover',e=>e.preventDefault());
-window.addEventListener('drop',e=>{ if(e.target!==drop&&!drop.contains(e.target)){e.preventDefault();handle([...e.dataTransfer.files]);} });
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>begin([...e.dataTransfer.files]));
+$('file').addEventListener('change',e=>begin([...e.target.files]));
 
-async function handle(files){
-  if(!files.length) return;
-  const isSrt=f=>/\.srt$/i.test(f.name);
-  const srt=files.find(isSrt);
-  const media=files.find(f=>!isSrt(f)&&(f.type.startsWith('video/')||f.type.startsWith('image/')||/\.(mp4|mov|m4v|jpe?g|png|webp)$/i.test(f.name)));
-  if(srt){ S.srt=parseSrt(await srt.text()); showTrack(); if(!media&&S.done) { finishGeo(); return; } }
-  if(!media){ if(!srt){ $('work').style.display='block'; say('Diese Datei kenne ich nicht. Bitte ein Video (.mp4, .mov) oder Foto (.jpg, .png) wählen.',true);} return; }
-  start(media);
-}
-
-/* ---------- GPS ---------- */
-function parseSrt(txt){
-  const out=[];
-  txt.split(/\r?\n\r?\n/).forEach(b=>{
-    const tm=b.match(/(\d+):(\d+):(\d+)[,.](\d+)\s*-->/);
-    const la=b.match(/latitude\s*:\s*(-?[\d.]+)/i), lo=b.match(/longitude\s*:\s*(-?[\d.]+)/i), al=b.match(/rel_alt\s*:\s*(-?[\d.]+)/i);
-    if(!tm||!la||!lo) return;
-    out.push({t:(+tm[1])*3600+(+tm[2])*60+(+tm[3])+(+tm[4])/1000, lat:+la[1], lon:+lo[1], alt:al?+al[1]:30});
+function post(url,body,onProg){
+  return new Promise((res,rej)=>{
+    const x=new XMLHttpRequest(); x.open('POST',url);
+    if(onProg) x.upload.onprogress=e=>{ if(e.lengthComputable) onProg(e.loaded/e.total); };
+    x.onload=()=>{ try{ const j=JSON.parse(x.responseText); if(x.status>=400) rej(new Error(j.error||'Fehler')); else res(j); }catch(e){ rej(new Error('Unerwartete Antwort vom Server.')); } };
+    x.onerror=()=>rej(new Error('Der Server antwortet nicht. Läuft die Zelle in Colab noch?'));
+    x.send(body||null);
   });
-  return out.filter(p=>p.lat||p.lon).sort((a,b)=>a.t-b.t);
-}
-function posAt(t){
-  const a=S.srt; if(!a.length) return null;
-  let lo=0,hi=a.length-1;
-  while(lo<hi){ const m=(lo+hi)>>1; if(a[m].t<t) lo=m+1; else hi=m; }
-  if(lo>0&&Math.abs(a[lo-1].t-t)<Math.abs(a[lo].t-t)) lo--;
-  return a[lo];
-}
-function bearingAt(t){
-  const p1=posAt(t-1),p2=posAt(t+1); if(!p1||!p2) return S.bearing;
-  const dN=(p2.lat-p1.lat)*111320, dE=(p2.lon-p1.lon)*111320*Math.cos(p1.lat*Math.PI/180);
-  if(Math.hypot(dN,dE)<0.7) return S.bearing;
-  return S.bearing=Math.atan2(dE,dN);
-}
-function geoOf(k){
-  const p=posAt(k.t); if(!p) return null;
-  const b=bearingAt(k.t), gw=2*Math.max(p.alt,1)*Math.tan(FOV*Math.PI/360), gh=gw*S.H/S.W;
-  const fwd=-(k.ny-0.5)*gh, right=(k.nx-0.5)*gw;
-  const east=fwd*Math.sin(b)+right*Math.cos(b), north=fwd*Math.cos(b)-right*Math.sin(b);
-  return {lat:p.lat+north/111320, lon:p.lon+east/(111320*Math.cos(p.lat*Math.PI/180))};
 }
 
-/* ---------- Karte (optional) ---------- */
+async function begin(files){
+  if(!files.length) return;
+  const srt=files.find(f=>/\.srt$/i.test(f.name));
+  const media=files.find(f=>f!==srt);
+  if(!media){ return; }
+  resetUi(); $('start').style.display='none'; $('work').style.display='block';
+  try{
+    const j=await post(API+'/api/new'); job=j.job;
+    $('eta').textContent='Datei wird geladen … 0 %';
+    await uploadFile(media,'video',p=>{ $('eta').textContent='Datei wird geladen … '+Math.round(p*100)+' %'; $('bar').style.width=(p*100)+'%'; });
+    if(srt){ await uploadFile(srt,'srt'); hasGps=true; }
+    $('bar').style.width='0'; $('eta').textContent='Die KI startet …';
+    await post(API+'/api/start?job='+job);
+    timer=setInterval(poll,800); poll();
+  }catch(e){ say(e.message,true); $('eta').textContent='Das hat nicht geklappt.'; }
+}
+
+function resetUi(){
+  clearInterval(timer); finished=false; polls=0; trackShown=false; hasGps=false;
+  $('n').textContent='0'; $('bar').style.width='0'; $('prev').removeAttribute('src'); $('prev').style.display='block'; $('res').style.display='none'; $('res').removeAttribute('src'); say('');
+  ['dlMedia','dlCsv','dlKml'].forEach(i=>$(i).disabled=true); $('cancel').disabled=false;
+  markers.forEach(m=>map&&map.removeLayer(m)); markers=[];
+}
+
+async function poll(){
+  if(!job||finished) return;
+  polls++;
+  let s;
+  try{ s=await (await fetch(API+'/api/status?job='+job)).json(); }catch(e){ say('Der Server antwortet nicht mehr.',true); return; }
+  $('n').textContent=s.count;
+  if(s.state==='wartet'){ $('eta').textContent='Die KI wird gestartet …'; say(s.message); return; }
+  if(s.state==='läuft'){
+    $('bar').style.width=(s.progress*100).toFixed(1)+'%';
+    $('eta').textContent=Math.round(s.progress*100)+' %'+(s.eta!=null?', noch ca. '+fmt(s.eta):'');
+    say(s.message);
+    if(s.frame>0) $('prev').src=API+'/api/preview?job='+job+'&f='+s.frame;
+    if(hasGps && polls%4===0) loadTrees();
+  }
+  if(s.state==='fertig'||s.state==='abgebrochen'||s.state==='fehler'){
+    finished=true; clearInterval(timer);
+    $('cancel').disabled=true;
+    if(s.state==='fehler'){ say(s.message,true); $('eta').textContent='Das hat nicht geklappt.'; return; }
+    $('bar').style.width='100%';
+    $('eta').textContent=s.state==='fertig'?'Fertig.':'Abgebrochen.';
+    say(s.state==='fertig'? 'Fertig: '+s.count+' Bäume gezählt.' : 'Abgebrochen. Bis hierhin wurden '+s.count+' Bäume gezählt.');
+    if(s.has_media){ $('prev').style.display='none'; const r=$('res'); r.style.display='block'; r.src=API+'/api/download?job='+job+'&kind=video&inline=1'; }
+    else $('prev').src=API+'/api/preview?job='+job+'&f=end'+Date.now();
+    $('dlCsv').disabled=false; $('dlKml').disabled=!hasGps; $('dlMedia').disabled=!s.has_media;
+    if(hasGps) loadTrees();
+  }
+}
+
+/* ---------- Karte ---------- */
 function ensureMap(){
-  if(S.map||typeof L==='undefined') return !!S.map;
+  if(map||typeof L==='undefined') return !!map;
   try{
     $('mapcard').style.display='block';
-    S.map=L.map('map').setView([51.16,10.45],6);
+    map=L.map('map').setView([51.16,10.45],6);
     const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri World Imagery'});
     const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
-    sat.addTo(S.map); L.control.layers({'Satellit':sat,'Straßenkarte':osm}).addTo(S.map);
+    sat.addTo(map); L.control.layers({'Satellit':sat,'Straßenkarte':osm}).addTo(map);
     return true;
-  }catch(e){ $('mapcard').style.display='none'; S.map=null; return false; }
+  }catch(e){ $('mapcard').style.display='none'; map=null; return false; }
 }
-function showTrack(){
-  if(!S.srt.length||!ensureMap()) return;
-  if(S.trackLine) S.map.removeLayer(S.trackLine);
-  S.trackLine=L.polyline(S.srt.map(p=>[p.lat,p.lon]),{color:'#ffd23f',weight:3}).addTo(S.map);
-  setTimeout(()=>{ S.map.invalidateSize(); S.map.fitBounds(S.trackLine.getBounds(),{padding:[30,30]}); },50);
-}
-function updateMap(){
-  if(!S.map||!S.tracker||!S.srt.length) return;
-  S.tracker.tracks.forEach(k=>{
-    if(!k.confirmed) return;
-    if(!k.geo) k.geo=geoOf(k); if(!k.geo) return;
-    let m=S.markers.get(k.id);
-    if(!m){
-      m=L.circleMarker([k.geo.lat,k.geo.lon],{radius:5,weight:1,color:'#fff',fillOpacity:.95}).addTo(S.map);
-      m.on('click',()=>{ k.excluded=!k.excluded; refresh(); updateMap(); });
-      S.markers.set(k.id,m);
-    }
-    m.setStyle({fillColor:k.excluded?'#d64545':'#2fd17a',fillOpacity:k.excluded?.4:.95});
-  });
-}
-function finishGeo(){ if(S.tracker){ showTrack(); updateMap(); refresh(); } }
-
-/* ---------- Anzeige ---------- */
-function refresh(){
-  const n=S.tracker?S.tracker.counted().length:0;
-  $('n').textContent=n;
-  const has=n>0&&S.done;
-  $('expCsv').disabled=!has; $('expKml').disabled=!has;
-}
-function drawFrame(src,sw,sh){
-  const c=view.getContext('2d'), vw=view.width, vh=Math.round(vw*sh/sw);
-  if(view.height!==vh) view.height=vh;
-  c.drawImage(src,0,0,vw,vh);
-  const k=vw/S.W; c.lineWidth=2; c.font='bold 13px Segoe UI, sans-serif'; c.textBaseline='middle'; c.textAlign='center';
-  S.tracker.tracks.forEach(t=>{
-    if(!t.alive||!t.seenNow||(!t.confirmed&&!t.excluded&&S.mode==='video'&&false)) return;
-    const col=t.excluded?'#e5484d':t.confirmed?'#3ddc84':'#ffb24a';
-    c.strokeStyle=col; c.beginPath(); c.arc(t.cx*k,t.cy*k,Math.max(4,t.r*k),0,6.2832); c.stroke();
-    if(t.confirmed){ c.fillStyle=col; c.fillText(t.excluded?'×':String(t.num),t.cx*k,t.cy*k); }
-  });
-}
-view.addEventListener('click',e=>{
-  if(!S.tracker) return;
-  const r=view.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*S.W, y=(e.clientY-r.top)/r.height*S.W*view.height/view.width;
-  let best=null,bd=1e9;
-  S.tracker.tracks.forEach(t=>{ if(!t.alive||!t.seenNow) return; const d=Math.hypot(t.cx-x,t.cy-y); if(d<=Math.max(t.r,8)&&d<bd){bd=d;best=t;} });
-  if(best){ best.excluded=!best.excluded; redraw(); refresh(); updateMap(); }
-});
-let lastSrc=null;
-function redraw(){ if(lastSrc) drawFrame(lastSrc.el,lastSrc.w,lastSrc.h); }
-
-function fmtDur(s){
-  s=Math.max(0,Math.round(s)); if(s<5) return 'wenige Sekunden';
-  const m=Math.floor(s/60), r=s%60;
-  return m>0 ? m+' Min '+String(r).padStart(2,'0')+' s' : r+' s';
+async function loadTrees(){
+  if(!ensureMap()) return;
+  let list=[]; try{ list=await (await fetch(API+'/api/trees?job='+job)).json(); }catch(e){ return; }
+  markers.forEach(m=>map.removeLayer(m)); markers=[];
+  const pts=[];
+  list.forEach(t=>{ if(t.lat==null) return; pts.push([t.lat,t.lon]);
+    markers.push(L.circleMarker([t.lat,t.lon],{radius:5,weight:1,color:'#fff',fillColor:'#2fd17a',fillOpacity:.95}).bindTooltip('Baum '+t.nr).addTo(map)); });
+  if(pts.length && (!trackShown || finished)){ trackShown=true; setTimeout(()=>{ map.invalidateSize(); map.fitBounds(pts,{padding:[30,30],maxZoom:19}); },50); }
 }
 
-/* ---------- Ablauf ---------- */
-function reset(){
-  S.run++; S.tracker=null; S.done=false; S.t=0; S.bearing=0;
-  if(S.map){ S.markers.forEach(m=>S.map.removeLayer(m)); }
-  S.markers.clear(); lastSrc=null;
-  $('n').textContent='0'; $('bar').style.width='0'; $('eta').textContent='Wird vorbereitet …'; say('');
-  $('expCsv').disabled=true; $('expKml').disabled=true; $('cancel').disabled=false;
-}
-async function start(file){
-  reset(); const run=S.run;
-  S.fileName=file.name.replace(/\.[^.]+$/,'');
-  $('work').style.display='block';
-  const isImg=file.type.startsWith('image/')||/\.(jpe?g|png|webp)$/i.test(file.name);
-  try{
-    if(isImg) await analyseImage(file,run); else await analyseVideo(file,run);
-  }catch(err){
-    if(run!==S.run) return;
-    say(err.message||String(err),true); $('eta').textContent='Das hat nicht geklappt.';
-  }
-}
-function loadImage(file){
-  return new Promise((res,rej)=>{
-    const img=new Image(); img.onload=()=>res(img);
-    img.onerror=()=>rej(new Error('Das Foto konnte nicht geöffnet werden.'));
-    img.src=URL.createObjectURL(file);
-  });
-}
-async function analyseImage(file,run){
-  S.mode='image'; S.W=640;
-  const img=await loadImage(file); if(run!==S.run) return;
-  S.H=Math.round(S.W*img.naturalHeight/img.naturalWidth);
-  small.width=S.W; small.height=S.H;
-  const c=small.getContext('2d',{willReadFrequently:true}); c.drawImage(img,0,0,S.W,S.H);
-  const dets=findTrees(c.getImageData(0,0,S.W,S.H).data,S.W,S.H);
-  S.tracker=makeTracker(S.W,S.H,{minHits:1,edgeCreate:true});
-  S.tracker.update(dets,0);
-  lastSrc={el:img,w:img.naturalWidth,h:img.naturalHeight}; redraw();
-  S.done=true; $('bar').style.width='100%'; $('eta').textContent='Fertig.';
-  say(S.tracker.counted().length+' Bäume im Foto gefunden. Teile des Randes können fehlen, wenn Bäume angeschnitten sind.');
-  $('cancel').disabled=true; refresh();
-}
-function seek(t){
-  return new Promise(res=>{
-    if(Math.abs(video.currentTime-t)<0.001) return res();
-    let fin=false; const done=()=>{ if(fin) return; fin=true; video.removeEventListener('seeked',done); res(); };
-    video.addEventListener('seeked',done); video.currentTime=t; setTimeout(done,3000);
-  });
-}
-async function analyseVideo(file,run){
-  S.mode='video';
-  video.src=URL.createObjectURL(file);
-  await new Promise((res,rej)=>{
-    video.onloadedmetadata=()=>res();
-    video.onerror=()=>rej(new Error('Dieses Video kann der Browser nicht öffnen. Bitte Chrome oder Edge nutzen. Wenn es weiter nicht klappt, ist das Video vermutlich im Format H.265 und muss nach H.264 (.mp4) umgewandelt werden.'));
-  });
-  if(run!==S.run) return;
-  const dur=video.duration; if(!isFinite(dur)||dur<=0) throw new Error('Die Länge des Videos konnte nicht gelesen werden.');
-  S.W=400; S.H=Math.round(S.W*video.videoHeight/video.videoWidth); small.width=S.W; small.height=S.H;
-  const step = dur<=120?0.25 : dur<=420?0.5 : 1.0;
-  const total=Math.ceil(dur/step), c=small.getContext('2d',{willReadFrequently:true});
-  S.tracker=makeTracker(S.W,S.H,{minHits:3});
-  const t0=performance.now(); let i=0;
-  say('Das Video wird Bild für Bild angesehen. Du kannst das Fenster offen lassen.');
-  for(let t=0;t<dur && run===S.run;t+=step,i++){
-    await seek(t); if(run!==S.run) return;
-    c.drawImage(video,0,0,S.W,S.H);
-    const dets=findTrees(c.getImageData(0,0,S.W,S.H).data,S.W,S.H);
-    S.tracker.update(dets,t); S.t=t;
-    lastSrc={el:video,w:video.videoWidth,h:video.videoHeight}; redraw();
-    const frac=(i+1)/total, el=(performance.now()-t0)/1000;
-    $('bar').style.width=Math.min(100,frac*100).toFixed(1)+'%';
-    $('eta').textContent=Math.round(Math.min(100,frac*100))+' %, noch ca. '+fmtDur(el/frac-el);
-    $('n').textContent=S.tracker.counted().length;
-    if(i%8===0) updateMap();
-    if(i%4===0) await new Promise(r=>setTimeout(r,0));
-  }
-  if(run!==S.run) return;
-  S.done=true; $('bar').style.width='100%'; $('eta').textContent='Fertig.';
-  say('Fertig. Prüfe kurz die Kreise im Bild. Falsche kannst du anklicken.');
-  $('cancel').disabled=true; updateMap(); refresh();
-}
-
-$('cancel').addEventListener('click',()=>{ S.run++; say('Abgebrochen.'); $('eta').textContent='Abgebrochen.'; $('cancel').disabled=true; S.done=!!S.tracker; refresh(); });
-$('again').addEventListener('click',()=>{ reset(); $('work').style.display='none'; $('mapcard').style.display=S.srt.length&&S.map?'block':'none'; $('file').value=''; window.scrollTo(0,0); });
-
-/* ---------- Speichern ---------- */
-function save(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
-function rows(){ return S.tracker.counted().map((k,i)=>{ const g=S.srt.length?(k.geo||(k.geo=geoOf(k))):null; return {nr:i+1,t:k.t,lat:g&&g.lat,lon:g&&g.lon}; }); }
-$('expCsv').addEventListener('click',()=>{
-  const r=rows().map(o=>[o.nr,o.t.toFixed(1),o.lat?o.lat.toFixed(7):'',o.lon?o.lon.toFixed(7):''].join(';'));
-  save(S.fileName+'_baeume.csv','\ufeff'+['nr;sekunde;breitengrad;laengengrad'].concat(r).join('\n'),'text/csv');
-});
-$('expKml').addEventListener('click',()=>{
-  const g=rows().filter(o=>o.lat);
-  if(!g.length){ say('Für Google Earth wird die .srt-Datei mit den GPS-Daten gebraucht. Wähle Video und .srt zusammen aus.',true); return; }
-  const pm=g.map(o=>`<Placemark><name>Baum ${o.nr}</name><Point><coordinates>${o.lon},${o.lat},0</coordinates></Point></Placemark>`).join('');
-  save(S.fileName+'_baeume.kml',`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Gezählte Bäume</name>${pm}</Document></kml>`,'application/vnd.google-earth.kml+xml');
-});
+$('cancel').addEventListener('click',()=>{ if(job) post(API+'/api/cancel?job='+job); say('Wird abgebrochen …'); });
+$('again').addEventListener('click',()=>{ if(job&&!finished) post(API+'/api/cancel?job='+job); resetUi(); job=null; $('work').style.display='none'; $('mapcard').style.display='none'; $('start').style.display='block'; $('file').value=''; window.scrollTo(0,0); });
+$('dlCsv').addEventListener('click',()=>location.href=API+'/api/download?job='+job+'&kind=csv');
+$('dlKml').addEventListener('click',()=>location.href=API+'/api/download?job='+job+'&kind=kml');
+$('dlMedia').addEventListener('click',()=>location.href=API+'/api/download?job='+job+'&kind=media');
 })();
 </script>
 </body>
